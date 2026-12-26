@@ -1,6 +1,5 @@
 package com.server.entities.mobs.cinder;
 
-import java.lang.reflect.Method;
 import java.util.Map;
 
 import org.bukkit.GameMode;
@@ -8,13 +7,21 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.IronGolem;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityKnockbackByEntityEvent;
+import org.bukkit.event.entity.EntityKnockbackEvent;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
@@ -27,22 +34,61 @@ import com.server.entities.CustomMobStats;
 import com.server.entities.MobType;
 import com.server.entities.mobs.CustomMob;
 
-public class CinderColossus extends CustomMob {
+public class CinderColossus extends CustomMob implements Listener {
 
     private static final String MODEL_ID = "cinder_colossus";
     private static final String CUSTOM_NAME = "§cCinder Colossus";
     private static final String METADATA_KEY = "cinder_colossus";
-    private static final double ATTACK_RANGE = 5.0;
-    private static final double SLAM_AOE_RADIUS = 8.0;
+    private static final double SLAM_RADIUS = 5.0;
+    private static final double SLAM_RADIUS_SQUARED = SLAM_RADIUS * SLAM_RADIUS;
     private static final double WANDER_RADIUS = 12.0;
     private static final double AGGRO_RANGE = 12.0;
     private static final long WANDER_INTERVAL_TICKS = 80L;
     private static final long BEHAVIOR_INTERVAL_TICKS = 5L;
+    private static final long SLAM_IMPACT_TICKS = 25L;
     private static final long SLAM_DURATION_TICKS = 40L;
     private static final long SLAM_COOLDOWN_TICKS = 60L;
 
     public CinderColossus(Main plugin, CustomEntityManager entityManager) {
         super(plugin, entityManager);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onSelfDamage(EntityDamageEvent event) {
+        Entity victim = event.getEntity();
+        if (!victim.hasMetadata(METADATA_KEY)) return;
+
+        var source = event.getDamageSource();
+        if (victim.equals(source.getCausingEntity()) || victim.equals(source.getDirectEntity())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onKnockback(EntityKnockbackEvent event) {
+        LivingEntity victim = event.getEntity();
+        if (!victim.hasMetadata(METADATA_KEY)) return;
+
+        if (!(event instanceof EntityKnockbackByEntityEvent attack)
+                || !isOtherMobOrPlayer(victim, attack.getSourceEntity())) {
+            event.setCancelled(true);
+            return;
+        }
+
+        // Burn ticks and reflected damage can have an attacker for attribution.
+        EntityDamageEvent damage = victim.getLastDamageCause();
+        if (damage != null && attack.getSourceEntity().equals(damage.getDamageSource().getDirectEntity())
+                && (DamageType.ON_FIRE.equals(damage.getDamageSource().getDamageType())
+                    || damage.getCause() == EntityDamageEvent.DamageCause.THORNS)) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean isOtherMobOrPlayer(LivingEntity victim, Entity source) {
+        if (source instanceof Projectile projectile) {
+            return projectile.getShooter() instanceof LivingEntity shooter && isOtherMobOrPlayer(victim, shooter);
+        }
+        return !victim.equals(source) && (source instanceof Mob || source instanceof Player);
     }
 
     @Override
@@ -62,7 +108,6 @@ public class CinderColossus extends CustomMob {
                 }
 
                 registerDamagePreventionListener(entity);
-                registerDamageCancellationListener(entity);
 
                 if (entity.getAttribute(Attribute.MOVEMENT_SPEED) != null) {
                     entity.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0.20);
@@ -129,7 +174,7 @@ public class CinderColossus extends CustomMob {
                         entity.getLocation().distance(targetPlayer.getLocation()) : Double.MAX_VALUE;
 
                 if (targetPlayer != null && targetDistance <= AGGRO_RANGE) {
-                    if (targetDistance <= ATTACK_RANGE && !onCooldown) {
+                    if (targetDistance <= SLAM_RADIUS && !onCooldown) {
                         performSlam(entity, stats);
                     } else if (entity instanceof Mob mob) {
                         if (targetDistance > 2.0) {
@@ -190,6 +235,7 @@ public class CinderColossus extends CustomMob {
 
         entityManager.playAnimation(entity, "animation.cinder_colossus.slam");
         entity.getWorld().playSound(entity.getLocation(), Sound.ENTITY_IRON_GOLEM_HURT, 1.5f, 0.6f);
+        showSlamBoundary(entity.getLocation(), Particle.SMOKE);
 
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (!entity.isValid() || entity.isDead() || entityManager.getAnimState(entity) != AnimState.ATTACK) return;
@@ -197,48 +243,13 @@ public class CinderColossus extends CustomMob {
             Location slamLoc = entity.getLocation();
 
             entity.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, slamLoc, 1, 0.3, 0.1, 0.3, 0);
-            entity.getWorld().spawnParticle(Particle.FLAME, slamLoc.clone().add(0, 0.2, 0),
-                    80, SLAM_AOE_RADIUS * 0.5, 0.3, SLAM_AOE_RADIUS * 0.5, 0.05);
+            showSlamBoundary(slamLoc, Particle.FLAME);
             entity.getWorld().spawnParticle(Particle.LAVA, slamLoc.clone().add(0, 0.5, 0),
-                    30, SLAM_AOE_RADIUS * 0.4, 0.2, SLAM_AOE_RADIUS * 0.4, 0);
+                    30, SLAM_RADIUS * 0.4, 0.2, SLAM_RADIUS * 0.4, 0);
             entity.getWorld().playSound(slamLoc, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.5f);
 
-            for (Entity nearby : entity.getNearbyEntities(SLAM_AOE_RADIUS, SLAM_AOE_RADIUS, SLAM_AOE_RADIUS)) {
-                if (!(nearby instanceof Player)) continue;
-                Player player = (Player) nearby;
-                if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) continue;
-
-                double dist = slamLoc.distance(player.getLocation());
-                if (dist > SLAM_AOE_RADIUS) continue;
-
-                double falloff = 1.0 - (dist / SLAM_AOE_RADIUS) * 0.5;
-                double damage = stats.getPhysicalDamage() * falloff;
-
-                Vector knockback = player.getLocation().subtract(slamLoc).toVector().normalize()
-                        .multiply(0.6).setY(0.8);
-                player.setVelocity(knockback);
-
-                EntityDamageEvent damageEvent = new EntityDamageEvent(
-                        player, EntityDamageEvent.DamageCause.CUSTOM, damage);
-                plugin.getServer().getPluginManager().callEvent(damageEvent);
-
-                if (!damageEvent.isCancelled()) {
-                    player.damage(damageEvent.getFinalDamage());
-                    try {
-                        Method setLastDamager = player.getClass().getDeclaredMethod(
-                                "setLastDamager", org.bukkit.entity.Entity.class);
-                        setLastDamager.setAccessible(true);
-                        setLastDamager.invoke(player, entity);
-                    } catch (Exception e) {
-                        player.damage(0.0, entity);
-                    }
-                }
-
-                player.getWorld().playSound(player.getLocation(), Sound.ENTITY_PLAYER_HURT, 1.0f, 0.9f);
-            }
-
-            entityManager.updateEntityNameplate(entity);
-        }, 25L);
+            damageSlamTargets(entity, slamLoc, stats.getPhysicalDamage());
+        }, SLAM_IMPACT_TICKS);
 
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (entity.isValid() && !entity.isDead() && entityManager.getAnimState(entity) == AnimState.ATTACK) {
@@ -250,6 +261,41 @@ public class CinderColossus extends CustomMob {
             if (!entity.isValid() || entity.isDead()) return;
             entity.setMetadata("attack_cooldown", new FixedMetadataValue(plugin, false));
         }, SLAM_COOLDOWN_TICKS);
+    }
+
+    private void showSlamBoundary(Location center, Particle particle) {
+        for (int point = 0; point < 40; point++) {
+            double angle = point * (2 * Math.PI / 40);
+            center.getWorld().spawnParticle(particle,
+                    center.getX() + Math.cos(angle) * SLAM_RADIUS,
+                    center.getY() + 0.15,
+                    center.getZ() + Math.sin(angle) * SLAM_RADIUS, 1, 0, 0, 0, 0);
+        }
+    }
+
+    private void damageSlamTargets(LivingEntity caster, Location center, double baseDamage) {
+        // Use current positions at impact. The nearby query is a box, so check
+        // actual distance to exclude targets outside the radius at its corners.
+        for (LivingEntity target : center.getNearbyLivingEntities(SLAM_RADIUS + 0.1)) {
+            if (target.equals(caster) || target instanceof ArmorStand || !target.isValid() || target.isDead()) continue;
+            if (target instanceof Player player
+                    && (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR)) continue;
+
+            Location targetLocation = target.getLocation();
+            double distanceSquared = center.distanceSquared(targetLocation);
+            if (distanceSquared > SLAM_RADIUS_SQUARED) continue;
+
+            double falloff = 1.0 - 0.5 * Math.sqrt(distanceSquared) / SLAM_RADIUS;
+            double healthBefore = target.getHealth() + target.getAbsorptionAmount();
+            target.damage(baseDamage * falloff, caster);
+            if (target.isDead() || target.getHealth() + target.getAbsorptionAmount() >= healthBefore) continue;
+
+            Vector knockback = targetLocation.subtract(center).toVector().setY(0);
+            if (knockback.lengthSquared() > 0) {
+                knockback.normalize().multiply(0.6);
+            }
+            target.setVelocity(knockback.setY(0.8));
+        }
     }
 
     @Override

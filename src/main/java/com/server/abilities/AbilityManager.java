@@ -15,6 +15,8 @@ import org.bukkit.Particle.DustOptions;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -197,6 +199,10 @@ public class AbilityManager {
     
     // Apply a burn damage over time effect
     private void applyBurnDamageOverTime(Player source, LivingEntity target, double damagePerTick, int seconds) {
+        DamageSource burn = DamageSource.builder(DamageType.ON_FIRE)
+            .withCausingEntity(source)
+            .withDirectEntity(source)
+            .build();
         new BukkitRunnable() {
             int ticks = 0;
             final int maxTicks = seconds * 20; // Convert seconds to ticks
@@ -213,7 +219,7 @@ public class AbilityManager {
                 
                 // Apply damage (1 time per second)
                 if (ticks % 20 == 0) {
-                    target.damage(damagePerTick, source);
+                    target.damage(damagePerTick, burn);
 
                     // Apply omnivamp healing for DoT damage
                     applyOmnivampHealing(source, damagePerTick);

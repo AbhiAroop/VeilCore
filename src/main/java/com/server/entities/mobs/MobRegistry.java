@@ -45,7 +45,9 @@ public class MobRegistry {
         mobTypes.put("verdigrancolossus", new VerdigranColossus(plugin, entityManager));
         mobTypes.put("duneetchedcolossus", new DuneetchedColossus(plugin, entityManager));
         mobTypes.put("duskhollowfang", new DuskhollowFang(plugin, entityManager));
-        mobTypes.put("cindercolossus", new CinderColossus(plugin, entityManager));
+        CinderColossus cinderColossus = new CinderColossus(plugin, entityManager);
+        mobTypes.put("cindercolossus", cinderColossus);
+        plugin.getServer().getPluginManager().registerEvents(cinderColossus, plugin);
         // mobTypes.put("ghost", new Ghost(plugin, entityManager));
         // mobTypes.put("lich", new Lich(plugin, entityManager));
         
