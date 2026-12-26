@@ -1,18 +1,27 @@
 package com.server.entities;
 
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.scheduler.BukkitTask;
 
 import com.server.Main;
@@ -25,21 +34,27 @@ import com.veilcoremodels.model.ModelAttachment;
 /**
  * Manages custom entities with VeilCoreModels integration
  */
-public class CustomEntityManager {
+public class CustomEntityManager implements Listener {
+
+    public enum AnimState { IDLE, WALK, ATTACK, HURT, DEATH }
 
     private final Main plugin;
     private final Map<UUID, ActiveModel> entityModels = new HashMap<>();
     private final Map<UUID, ModelAttachment> entityAttachments = new HashMap<>();
     private final Map<UUID, CustomMobStats> mobStats = new HashMap<>();
     private final Map<String, String> registeredModels = new HashMap<>();
-    private final Map<UUID, ArmorStand> nameplateStands = new HashMap<>();
     private final Map<UUID, BukkitTask> customBehaviorTasks = new HashMap<>();
+    private final Map<UUID, AnimState> animStates = new HashMap<>();
+    private final Map<UUID, Location> lastPositions = new HashMap<>();
+    private final Map<UUID, Map<AnimState, String>> animNameOverrides = new HashMap<>();
     private final MobRegistry mobRegistry;
+    private static final Color HURT_TINT = Color.fromRGB(255, 0, 0);
 
     public CustomEntityManager(Main plugin) {
         this.plugin = plugin;
         registerModels();
         this.mobRegistry = new MobRegistry(plugin, this);
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
     private void registerModels() {
@@ -47,6 +62,7 @@ public class CustomEntityManager {
         registeredModels.put("golem_stoneblack_gm_rain", "golem_stoneblack_gm_rain");
         registeredModels.put("golem_stonesand_gm_rain", "golem_stonesand_gm_rain");
         registeredModels.put("darkwolf", "darkwolf");
+        registeredModels.put("cinder_colossus", "cinder_colossus");
     }
 
     private VeilCoreModelsAPI getModelsAPI() {
@@ -97,10 +113,10 @@ public class CustomEntityManager {
                 entityAttachments.put(livingEntity.getUniqueId(), attachment);
             }
 
-            if (customName != null && !customName.isEmpty()) {
-                livingEntity.setCustomName(customName);
-                livingEntity.setCustomNameVisible(true);
-            }
+            // The carrier must not show a second name when the player targets it.
+            livingEntity.customName(null);
+            livingEntity.setCustomNameVisible(false);
+            activeModel.setNametag(customName);
 
             if (plugin.isDebugEnabled(DebugSystem.ENTITY)) {
                 plugin.debugLog(DebugSystem.ENTITY,"Spawned custom entity with model: " + modelId);
@@ -121,7 +137,8 @@ public class CustomEntityManager {
 
     public void updateEntityNameplate(LivingEntity entity) {
         CustomMobStats stats = mobStats.get(entity.getUniqueId());
-        if (stats == null) return;
+        ActiveModel model = entityModels.get(entity.getUniqueId());
+        if (stats == null || model == null) return;
 
         String prefix;
         switch (stats.getMobType()) {
@@ -146,63 +163,7 @@ public class CustomEntityManager {
                 entity.getHealth(),
                 stats.getMaxHealth());
 
-        UUID entityId = entity.getUniqueId();
-
-        if (!nameplateStands.containsKey(entityId)) {
-            createNameplateStand(entity, displayName);
-        } else {
-            ArmorStand stand = nameplateStands.get(entityId);
-            if (stand != null && stand.isValid() && !stand.isDead()) {
-                stand.setCustomName(displayName);
-            } else {
-                createNameplateStand(entity, displayName);
-            }
-        }
-    }
-
-
-    private void createNameplateStand(LivingEntity entity, String displayName) {
-        removeNameplateStand(entity.getUniqueId());
-
-        double tempHeightOffset = 0.25;
-        if (entity.hasMetadata("nameplate_height_offset")) {
-            tempHeightOffset = entity.getMetadata("nameplate_height_offset").get(0).asDouble();
-        }
-        final double heightOffset = tempHeightOffset;
-
-        ArmorStand stand = entity.getWorld().spawn(entity.getLocation().add(0, 0.5, 0), ArmorStand.class);
-
-        stand.setVisible(false);
-        stand.setGravity(false);
-        stand.setCanPickupItems(false);
-        stand.setCustomName(displayName);
-        stand.setCustomNameVisible(true);
-        stand.setMarker(true);
-
-        nameplateStands.put(entity.getUniqueId(), stand);
-
-        plugin.getServer().getScheduler().runTaskTimer(plugin, task -> {
-            if (!entity.isValid() || entity.isDead()) {
-                removeNameplateStand(entity.getUniqueId());
-                task.cancel();
-                return;
-            }
-
-            if (!stand.isValid() || stand.isDead()) {
-                task.cancel();
-                createNameplateStand(entity, entity.getCustomName());
-                return;
-            }
-
-            stand.teleport(entity.getLocation().add(0, entity.getHeight() + heightOffset, 0));
-        }, 1L, 1L);
-    }
-
-    private void removeNameplateStand(UUID entityId) {
-        ArmorStand stand = nameplateStands.remove(entityId);
-        if (stand != null && stand.isValid() && !stand.isDead()) {
-            stand.remove();
-        }
+        model.setNametag(displayName);
     }
 
     public void cleanup() {
@@ -219,10 +180,6 @@ public class CustomEntityManager {
             }
         }
 
-        for (UUID entityId : new HashSet<>(nameplateStands.keySet())) {
-            removeNameplateStand(entityId);
-        }
-
         for (UUID entityId : customBehaviorTasks.keySet()) {
             BukkitTask task = customBehaviorTasks.get(entityId);
             if (task != null) {
@@ -233,8 +190,10 @@ public class CustomEntityManager {
         entityModels.clear();
         entityAttachments.clear();
         mobStats.clear();
-        nameplateStands.clear();
         customBehaviorTasks.clear();
+        animStates.clear();
+        lastPositions.clear();
+        animNameOverrides.clear();
     }
 
     public void removeTracking(UUID entityId) {
@@ -249,8 +208,6 @@ public class CustomEntityManager {
             }
         }
 
-        removeNameplateStand(entityId);
-
         BukkitTask task = customBehaviorTasks.remove(entityId);
         if (task != null) {
             task.cancel();
@@ -259,6 +216,9 @@ public class CustomEntityManager {
         entityModels.remove(entityId);
         entityAttachments.remove(entityId);
         mobStats.remove(entityId);
+        animStates.remove(entityId);
+        lastPositions.remove(entityId);
+        animNameOverrides.remove(entityId);
 
         if (plugin.isDebugEnabled(DebugSystem.ENTITY)) {
             plugin.debugLog(DebugSystem.ENTITY,"Removed tracking for entity: " + entityId);
@@ -273,6 +233,11 @@ public class CustomEntityManager {
     public CustomMobStats getMobStats(Entity entity) {
         if (entity == null) return null;
         return mobStats.get(entity.getUniqueId());
+    }
+
+    public void setFacingTarget(LivingEntity entity, LivingEntity target) {
+        ModelAttachment attachment = entityAttachments.get(entity.getUniqueId());
+        if (attachment != null) attachment.setFacingTarget(target);
     }
 
     public void playAnimation(LivingEntity entity, String animationName) {
@@ -293,9 +258,168 @@ public class CustomEntityManager {
         }
     }
 
+    public void stopAnimation(LivingEntity entity, String animationName) {
+        if (entity == null || !isCustomMob(entity)) return;
+
+        ActiveModel model = entityModels.get(entity.getUniqueId());
+        if (model == null) return;
+
+        VeilCoreModelsAPI api = getModelsAPI();
+        if (api == null) return;
+
+        try {
+            api.stopAnimation(model, animationName);
+        } catch (Exception e) {
+            if (plugin.isDebugEnabled(DebugSystem.ENTITY)) {
+                plugin.debugLog(DebugSystem.ENTITY,"Error stopping animation: " + e.getMessage());
+            }
+        }
+    }
+
+    public AnimState getAnimState(LivingEntity entity) {
+        return animStates.getOrDefault(entity.getUniqueId(), AnimState.IDLE);
+    }
+
+    public void registerAnimNames(LivingEntity entity, Map<AnimState, String> names) {
+        animNameOverrides.put(entity.getUniqueId(), names);
+    }
+
+    private String resolveAnimName(LivingEntity entity, AnimState state) {
+        Map<AnimState, String> overrides = animNameOverrides.get(entity.getUniqueId());
+        if (overrides != null && overrides.containsKey(state)) {
+            return overrides.get(state);
+        }
+        switch (state) {
+            case IDLE: return "idle";
+            case WALK: return "walk";
+            case ATTACK: return "attack";
+            case HURT: return "hurt";
+            case DEATH: return "death";
+            default: return "idle";
+        }
+    }
+
+    public void setAnimState(LivingEntity entity, AnimState state) {
+        AnimState prev = animStates.put(entity.getUniqueId(), state);
+        if (prev == state) return;
+
+        // VeilCoreModels starts idle on spawn and blends tracks additively. Retire
+        // the outgoing pose so the walk cycle cannot keep turning a stationary slam.
+        if (prev == null) prev = AnimState.IDLE;
+        if (prev == AnimState.IDLE || prev == AnimState.WALK || prev == AnimState.HURT) {
+            stopAnimation(entity, resolveAnimName(entity, prev));
+        }
+
+        switch (state) {
+            case IDLE:
+                playAnimation(entity, resolveAnimName(entity, AnimState.IDLE));
+                break;
+            case WALK:
+                playAnimation(entity, resolveAnimName(entity, AnimState.WALK));
+                break;
+            case ATTACK:
+                break;
+            case HURT:
+                playAnimation(entity, resolveAnimName(entity, AnimState.HURT));
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                    if (entity.isValid() && !entity.isDead() && getAnimState(entity) == AnimState.HURT) {
+                        setAnimState(entity, AnimState.IDLE);
+                    }
+                }, 10L);
+                break;
+            case DEATH:
+                break;
+        }
+    }
+
+    public void updateMovementAnimation(LivingEntity entity) {
+        if (!isCustomMob(entity)) return;
+
+        AnimState current = getAnimState(entity);
+        if (current == AnimState.ATTACK || current == AnimState.HURT || current == AnimState.DEATH) return;
+
+        UUID id = entity.getUniqueId();
+        Location now = entity.getLocation();
+        Location last = lastPositions.get(id);
+        lastPositions.put(id, now.clone());
+
+        if (last == null) return;
+
+        double dx = now.getX() - last.getX();
+        double dz = now.getZ() - last.getZ();
+        double distSq = dx * dx + dz * dz;
+
+        if (distSq > 0.001) {
+            if (current != AnimState.WALK) {
+                setAnimState(entity, AnimState.WALK);
+            }
+        } else {
+            if (current != AnimState.IDLE) {
+                setAnimState(entity, AnimState.IDLE);
+            }
+        }
+    }
+
+    public void applyHurtTint(LivingEntity entity) {
+        ActiveModel model = entityModels.get(entity.getUniqueId());
+        if (model == null) return;
+
+        VeilCoreModelsAPI api = getModelsAPI();
+        if (api == null) return;
+
+        List<ItemDisplay> displays = api.getModelDisplayEntities(model);
+        Map<ItemDisplay, Color> originalColors = new HashMap<>();
+
+        for (ItemDisplay display : displays) {
+            if (display == null || display.isDead()) continue;
+            ItemStack item = display.getItemStack();
+            if (item == null || !(item.getItemMeta() instanceof LeatherArmorMeta)) continue;
+            LeatherArmorMeta meta = (LeatherArmorMeta) item.getItemMeta();
+            originalColors.put(display, meta.getColor());
+            meta.setColor(HURT_TINT);
+            item.setItemMeta(meta);
+            display.setItemStack(item);
+        }
+
+        long tintId = System.nanoTime();
+        entity.setMetadata("hurt_tint_id", new FixedMetadataValue(plugin, tintId));
+
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (!entity.hasMetadata("hurt_tint_id")) return;
+            long currentId = entity.getMetadata("hurt_tint_id").get(0).asLong();
+            if (currentId != tintId) return;
+
+            for (Map.Entry<ItemDisplay, Color> entry : originalColors.entrySet()) {
+                ItemDisplay display = entry.getKey();
+                if (display == null || display.isDead()) continue;
+                ItemStack item = display.getItemStack();
+                if (item == null || !(item.getItemMeta() instanceof LeatherArmorMeta)) continue;
+                LeatherArmorMeta meta = (LeatherArmorMeta) item.getItemMeta();
+                meta.setColor(entry.getValue());
+                item.setItemMeta(meta);
+                display.setItemStack(item);
+            }
+        }, 10L);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCustomMobDamaged(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof LivingEntity)) return;
+        LivingEntity entity = (LivingEntity) event.getEntity();
+        if (!isCustomMob(entity)) return;
+
+        AnimState current = getAnimState(entity);
+        if (current == AnimState.DEATH) return;
+
+        // A hit still flashes red during an attack, but must not replace its pose.
+        if (current != AnimState.ATTACK) setAnimState(entity, AnimState.HURT);
+        applyHurtTint(entity);
+    }
+
     public void handleDeath(LivingEntity entity) {
         if (entity == null || !isCustomMob(entity)) return;
 
+        animStates.put(entity.getUniqueId(), AnimState.DEATH);
         playAnimation(entity, "death");
 
         entity.setAI(false);

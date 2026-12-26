@@ -3,7 +3,7 @@ main: com.server.Main
 version: 1.0.0-SNAPSHOT
 api-version: '1.21'
 description: VeilCore MMO plugin for Minecraft servers
-depend: [VeilCoreModels]
+depend: [VeilCoreModels, Citizens, ProtocolLib]
 softdepend: [Geyser, SlimeWorldPlugin]
 commands:
   enchant:

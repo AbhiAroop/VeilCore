@@ -76,11 +76,13 @@ public class ChallengeManager {
             Class.forName("org.sqlite.JDBC");
             connection = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.getAbsolutePath());
             
-            // Enable WAL mode for better concurrency
-            connection.createStatement().execute("PRAGMA journal_mode=WAL");
-            connection.createStatement().execute("PRAGMA synchronous=NORMAL");
-            // Reduce busy timeout
-            connection.createStatement().execute("PRAGMA busy_timeout=5000");
+            // SQLite returns a row for journal_mode. Close each result before
+            // executing the next statement so initialization can commit.
+            try (var statement = connection.createStatement()) {
+                statement.execute("PRAGMA journal_mode=WAL");
+                statement.execute("PRAGMA synchronous=NORMAL");
+                statement.execute("PRAGMA busy_timeout=5000");
+            }
             
             // Create challenges table (stores challenge definitions)
             String createChallengesTable = "CREATE TABLE IF NOT EXISTS island_challenges (" +
@@ -109,8 +111,10 @@ public class ChallengeManager {
                 "UNIQUE (challenge_id, island_id, player_id)" +
                 ")";
             
-            connection.createStatement().execute(createChallengesTable);
-            connection.createStatement().execute(createProgressTable);
+            try (var statement = connection.createStatement()) {
+                statement.execute(createChallengesTable);
+                statement.execute(createProgressTable);
+            }
             
             plugin.getLogger().info("Challenge database initialized successfully!");
         } catch (ClassNotFoundException | SQLException e) {

@@ -25,7 +25,7 @@ public class MobDisplayManager implements Listener {
         // Check for both hostile and passive mobs
         if (entity instanceof Monster || entity instanceof Animals) {
             LivingEntity livingEntity = (LivingEntity) entity;
-            if (!hasMMOTag(livingEntity)) return;
+            if (!hasMMOTag(livingEntity) || Main.getInstance().getCustomEntityManager().isCustomMob(entity)) return;
 
             // Update display after one tick to ensure damage is applied
             new BukkitRunnable() {
@@ -54,6 +54,7 @@ public class MobDisplayManager implements Listener {
             // Check for both hostile and passive mobs
             if (entity instanceof Monster || entity instanceof Animals) {
                 LivingEntity livingEntity = (LivingEntity) entity;
+                if (Main.getInstance().getCustomEntityManager().isCustomMob(entity)) continue;
                 if (!livingEntity.isCustomNameVisible() || !hasMMOTag(livingEntity)) {
                     entity.remove(); // Despawn mobs without proper tag
                 }

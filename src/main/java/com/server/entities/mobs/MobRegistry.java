@@ -9,6 +9,7 @@ import org.bukkit.entity.LivingEntity;
 import com.server.Main;
 import com.server.debug.DebugManager.DebugSystem;
 import com.server.entities.CustomEntityManager;
+import com.server.entities.mobs.cinder.CinderColossus;
 import com.server.entities.mobs.colossus.DuneetchedColossus;
 import com.server.entities.mobs.colossus.RunemarkColossus;
 import com.server.entities.mobs.colossus.VerdigranColossus;
@@ -44,7 +45,7 @@ public class MobRegistry {
         mobTypes.put("verdigrancolossus", new VerdigranColossus(plugin, entityManager));
         mobTypes.put("duneetchedcolossus", new DuneetchedColossus(plugin, entityManager));
         mobTypes.put("duskhollowfang", new DuskhollowFang(plugin, entityManager));
-        // Add more mobs as needed
+        mobTypes.put("cindercolossus", new CinderColossus(plugin, entityManager));
         // mobTypes.put("ghost", new Ghost(plugin, entityManager));
         // mobTypes.put("lich", new Lich(plugin, entityManager));
         

@@ -12,8 +12,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import com.server.Main;
@@ -46,15 +46,7 @@ public class CustomMobListener implements Listener {
         
         // Check if it's a custom mob
         if (plugin.getCustomEntityManager().isCustomMob(entity)) {
-            // Update the nameplate after damage
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    if (!entity.isDead()) {
-                        plugin.getCustomEntityManager().updateEntityNameplate(entity);
-                    }
-                }
-            }.runTaskLater(plugin, 1L);
+            refreshHealthAfterEvent(entity);
             
             // For proper visual feedback, play hurt animation when mob takes damage
             // Note: This is now handled by the individual custom mob classes for specific behaviors
@@ -63,6 +55,22 @@ public class CustomMobListener implements Listener {
                 plugin.getCustomEntityManager().playAnimation(entity, "hurt");
             }
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEntityHeal(EntityRegainHealthEvent event) {
+        if (event.getEntity() instanceof LivingEntity entity && plugin.getCustomEntityManager().isCustomMob(entity)) {
+            refreshHealthAfterEvent(entity);
+        }
+    }
+
+    private void refreshHealthAfterEvent(LivingEntity entity) {
+        // Bukkit applies the actual health change after the event returns.
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (entity.isValid() && !entity.isDead()) {
+                plugin.getCustomEntityManager().updateEntityNameplate(entity);
+            }
+        });
     }
     
     /**
@@ -86,8 +94,9 @@ public class CustomMobListener implements Listener {
             if (profile != null) {
                 // Standard damage calculation already happens in the event
                 if (plugin.isDebugEnabled(DebugSystem.ENTITY)) {
-                    plugin.debugLog(DebugSystem.ENTITY,player.getName() + " attacked a custom mob: " + 
-                            entity.getCustomName() + " for " + event.getFinalDamage() + " damage");
+                    CustomMobStats stats = plugin.getCustomEntityManager().getMobStats(entity);
+                    plugin.debugLog(DebugSystem.ENTITY, player.getName() + " attacked a custom mob: " +
+                            (stats != null ? stats.getName() : entity.getName()) + " for " + event.getFinalDamage() + " damage");
                 }
             }
         }

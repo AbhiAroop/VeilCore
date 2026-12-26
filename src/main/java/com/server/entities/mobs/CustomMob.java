@@ -285,6 +285,11 @@ public abstract class CustomMob {
         if (entity.getAttribute(Attribute.ATTACK_DAMAGE) != null) {
             entity.getAttribute(Attribute.ATTACK_DAMAGE).setBaseValue(0);
         }
+
+        // Remove knockback resistance so mobs take knockback when hit
+        if (entity.getAttribute(Attribute.KNOCKBACK_RESISTANCE) != null) {
+            entity.getAttribute(Attribute.KNOCKBACK_RESISTANCE).setBaseValue(0);
+        }
         
         // Make the base entity invisible but ensure the nameplate is shown
         entity.setInvisible(true);

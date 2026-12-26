@@ -21,6 +21,7 @@ import org.bukkit.util.Vector;
 import com.server.Main;
 import com.server.debug.DebugManager.DebugSystem;
 import com.server.entities.CustomEntityManager;
+import com.server.entities.CustomEntityManager.AnimState;
 import com.server.entities.CustomMobStats;
 import com.server.entities.MobType;
 import com.server.entities.mobs.CustomMob;
@@ -73,9 +74,6 @@ public class DuskhollowFang extends CustomMob {
                 
                 // Store the stats in the entity manager
                 entityManager.registerMobStats(entity.getUniqueId(), stats);
-                
-                // Set custom metadata for nameplate height adjustment
-                entity.setMetadata("nameplate_height_offset", new FixedMetadataValue(plugin, 4.0));
                 
                 // Update the display name
                 entityManager.updateEntityNameplate(entity);
@@ -139,20 +137,27 @@ public class DuskhollowFang extends CustomMob {
                     }
                 }
                 
+                // Update movement animation
+                entityManager.updateMovementAnimation(entity);
+
                 // If we found a player to follow
                 if (targetPlayer != null) {
                     Player player = targetPlayer;
-                    
+
                     // If within attack range and not on cooldown, attack
                     if (closestDistance <= ATTACK_RANGE && !onCooldown) {
                         // Set cooldown flag
                         entity.setMetadata("attack_cooldown", new FixedMetadataValue(plugin, true));
-                        
-                        // Look at the player
-                        Location lookLoc = entity.getLocation().clone();
-                        lookLoc.setDirection(player.getLocation().subtract(entity.getLocation()).toVector());
-                        entity.teleport(lookLoc);
-                        
+                        entityManager.setAnimState(entity, AnimState.ATTACK);
+
+                        // Stop pathfinding and face the player
+                        if (entity instanceof Mob) {
+                            ((Mob) entity).getPathfinder().stopPathfinding();
+                        }
+                        Vector dir = player.getLocation().subtract(entity.getLocation()).toVector();
+                        Location facing = entity.getLocation().clone().setDirection(dir);
+                        entity.setRotation(facing.getYaw(), facing.getPitch());
+
                         // Perform regular attack with lifesteal
                         performAttack(entity, player, stats);
                     }
@@ -239,6 +244,7 @@ public class DuskhollowFang extends CustomMob {
         // Reset cooldown after attack animation completes
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             entity.setMetadata("attack_cooldown", new FixedMetadataValue(plugin, false));
+            entityManager.setAnimState(entity, AnimState.IDLE);
         }, 45L); // 1.75 seconds cooldown
     }
     

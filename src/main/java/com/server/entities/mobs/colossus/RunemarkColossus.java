@@ -22,6 +22,7 @@ import org.bukkit.util.Vector;
 import com.server.Main;
 import com.server.debug.DebugManager.DebugSystem;
 import com.server.entities.CustomEntityManager;
+import com.server.entities.CustomEntityManager.AnimState;
 import com.server.entities.CustomMobStats;
 import com.server.entities.MobType;
 import com.server.entities.mobs.CustomMob;
@@ -132,19 +133,26 @@ public class RunemarkColossus extends CustomMob {
                     }
                 }
                 
+                // Update movement animation
+                entityManager.updateMovementAnimation(entity);
+
                 // If we found a player to follow
                 if (targetPlayer != null) {
                     Player player = targetPlayer;
-                    
+
                     // If within attack range and not on cooldown, attack
                     if (closestDistance <= ATTACK_RANGE && !onCooldown) {
                         // Set cooldown flag
                         entity.setMetadata("attack_cooldown", new FixedMetadataValue(plugin, true));
-                        
-                        // Look at the player
-                        Location lookLoc = entity.getLocation().clone();
-                        lookLoc.setDirection(player.getLocation().subtract(entity.getLocation()).toVector());
-                        entity.teleport(lookLoc);
+                        entityManager.setAnimState(entity, AnimState.ATTACK);
+
+                        // Stop pathfinding and face the player
+                        if (entity instanceof Mob) {
+                            ((Mob) entity).getPathfinder().stopPathfinding();
+                        }
+                        Vector dir = player.getLocation().subtract(entity.getLocation()).toVector();
+                        Location facing = entity.getLocation().clone().setDirection(dir);
+                        entity.setRotation(facing.getYaw(), facing.getPitch());
                         
                         // Decide between normal attack and special ability (20% chance for special)
                         boolean useSpecialAbility = Math.random() < 0.2; // 20% chance
@@ -251,6 +259,7 @@ public class RunemarkColossus extends CustomMob {
                             // Set a longer cooldown for special ability
                             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                                 entity.setMetadata("attack_cooldown", new FixedMetadataValue(plugin, false));
+                                entityManager.setAnimState(entity, AnimState.IDLE);
                             }, 80L); // 4 seconds cooldown for special
                         }
                         else {
@@ -313,6 +322,7 @@ public class RunemarkColossus extends CustomMob {
                             // Reset cooldown after attack animation completes
                             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                                 entity.setMetadata("attack_cooldown", new FixedMetadataValue(plugin, false));
+                                entityManager.setAnimState(entity, AnimState.IDLE);
                             }, 40L); // 2 seconds cooldown for regular attack
                         }
                     }
