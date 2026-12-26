@@ -44,7 +44,7 @@ public class ItemManager {
                     0.5, // Changed from 0 to 0.5 for vanilla weapons
                     AttributeModifier.Operation.ADD_NUMBER
                 );
-                meta.addAttributeModifier(Attribute.GENERIC_ATTACK_SPEED, attackSpeed);
+                meta.addAttributeModifier(Attribute.ATTACK_SPEED, attackSpeed);
             }
             else if (isArmor(modifiedItem.getType())) {
                 double armor = getArmorValue(modifiedItem.getType());
@@ -145,7 +145,7 @@ public class ItemManager {
             attackSpeedBonus,
             AttributeModifier.Operation.ADD_NUMBER
         );
-        meta.addAttributeModifier(Attribute.GENERIC_ATTACK_SPEED, attackSpeed);
+        meta.addAttributeModifier(Attribute.ATTACK_SPEED, attackSpeed);
         
         meta.setLore(lore);
         item.setItemMeta(meta);

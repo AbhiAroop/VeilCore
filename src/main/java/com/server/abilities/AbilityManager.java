@@ -335,7 +335,7 @@ public class AbilityManager {
         
         // Apply regular damage with caps to prevent one-shots
         double currentHealth = target.getHealth();
-        double maxHealth = target.getAttribute(org.bukkit.attribute.Attribute.GENERIC_MAX_HEALTH).getValue();
+        double maxHealth = target.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
         double maxAllowedDamage = Math.min(damage, currentHealth * 0.4); // Cap at 40% of current health
         
         // Apply damage directly for better control
@@ -591,7 +591,7 @@ public class AbilityManager {
             
             // Get player's current and max health
             double currentHealth = player.getHealth();
-            double maxHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue();
+            double maxHealth = player.getAttribute(Attribute.MAX_HEALTH).getValue();
             
             // Only heal if player isn't at full health
             if (currentHealth < maxHealth && healAmount > 0) {
@@ -703,7 +703,7 @@ public class AbilityManager {
                         if (!(net.citizensnpcs.api.CitizensAPI.getNPCRegistry().isNPC(target))) {
                             double healthSteal = finalDamage * 0.3; // 30% lifesteal
                             double currentPlayerHealth = player.getHealth();
-                            double maxPlayerHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue();
+                            double maxPlayerHealth = player.getAttribute(Attribute.MAX_HEALTH).getValue();
                             double newPlayerHealth = Math.min(maxPlayerHealth, currentPlayerHealth + healthSteal);
                             player.setHealth(newPlayerHealth);
                             

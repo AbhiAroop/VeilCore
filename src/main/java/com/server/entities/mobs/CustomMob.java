@@ -278,12 +278,12 @@ public abstract class CustomMob {
      */
     protected void applyBaseEntityModifications(LivingEntity entity, CustomMobStats stats) {
         // Apply stats using Bukkit's attribute system
-        entity.getAttribute(Attribute.GENERIC_MAX_HEALTH).setBaseValue(stats.getMaxHealth());
+        entity.getAttribute(Attribute.MAX_HEALTH).setBaseValue(stats.getMaxHealth());
         entity.setHealth(stats.getHealth());
         
         // Set attack damage to 0 to prevent any damage from normal attacks
-        if (entity.getAttribute(Attribute.GENERIC_ATTACK_DAMAGE) != null) {
-            entity.getAttribute(Attribute.GENERIC_ATTACK_DAMAGE).setBaseValue(0);
+        if (entity.getAttribute(Attribute.ATTACK_DAMAGE) != null) {
+            entity.getAttribute(Attribute.ATTACK_DAMAGE).setBaseValue(0);
         }
         
         // Make the base entity invisible but ensure the nameplate is shown

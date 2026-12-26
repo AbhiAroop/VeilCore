@@ -585,7 +585,7 @@ public class PlayerStats {
         // Apply stats to player's minecraft attributes
     public void applyToPlayer(Player player) {
         // Health (set max health based on the health stat)
-        AttributeInstance maxHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+        AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
         if (maxHealth != null) {
             // Remove all existing modifiers
             Set<AttributeModifier> healthModifiers = new HashSet<>(maxHealth.getModifiers());
@@ -602,7 +602,7 @@ public class PlayerStats {
             if (healthBonus != 0) {
                 AttributeModifier healthMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.max_health",
+                    "veilcore.max_health",
                     healthBonus,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -611,13 +611,13 @@ public class PlayerStats {
         }
 
         // Attack Damage
-        AttributeInstance attackDamage = player.getAttribute(Attribute.GENERIC_ATTACK_DAMAGE);
+        AttributeInstance attackDamage = player.getAttribute(Attribute.ATTACK_DAMAGE);
         if (attackDamage != null) {
             attackDamage.setBaseValue(physicalDamage);
         }
 
         // Movement Speed
-        AttributeInstance movementSpeed = player.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
+        AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
         if (movementSpeed != null) {
             movementSpeed.setBaseValue(speed);
         }
@@ -626,7 +626,7 @@ public class PlayerStats {
 
         // Apply Scale attribute (added in 1.20.5)
         try {
-            AttributeInstance scaleAttr = player.getAttribute(Attribute.GENERIC_SCALE);
+            AttributeInstance scaleAttr = player.getAttribute(Attribute.SCALE);
             if (scaleAttr != null) {
                 // Remove any existing modifiers
                 Set<AttributeModifier> scaleModifiers = new HashSet<>(scaleAttr.getModifiers());
@@ -642,7 +642,7 @@ public class PlayerStats {
                 if (sizeBonus != 0) {
                     AttributeModifier sizeMod = new AttributeModifier(
                         UUID.randomUUID(),
-                        "mmo.size",
+                        "veilcore.size",
                         sizeBonus,
                         AttributeModifier.Operation.ADD_NUMBER
                     );
@@ -654,7 +654,7 @@ public class PlayerStats {
         }
 
         try {
-            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
             if (miningSpeedAttr != null) {
                 // Remove any existing modifiers
                 Set<AttributeModifier> miningSpeedModifiers = new HashSet<>(miningSpeedAttr.getModifiers());
@@ -670,7 +670,7 @@ public class PlayerStats {
                 if (miningSpeedBonus != 0) {
                     AttributeModifier miningSpeedMod = new AttributeModifier(
                         UUID.randomUUID(),
-                        "mmo.mining_speed",
+                        "veilcore.mining_speed",
                         miningSpeedBonus,
                         AttributeModifier.Operation.ADD_NUMBER
                     );
@@ -694,23 +694,23 @@ public class PlayerStats {
         // Existing attribute updates
         this.currentHealth = player.getHealth();
 
-        AttributeInstance attackDamage = player.getAttribute(Attribute.GENERIC_ATTACK_DAMAGE);
+        AttributeInstance attackDamage = player.getAttribute(Attribute.ATTACK_DAMAGE);
         if (attackDamage != null) {
             this.physicalDamage = defaultPhysicalDamage; // Store base value instead of current
         }
 
-        AttributeInstance movementSpeed = player.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
+        AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
         if (movementSpeed != null) {
             this.speed = movementSpeed.getBaseValue();
         }
 
-        AttributeInstance attackSpeedAttr = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
+        AttributeInstance attackSpeedAttr = player.getAttribute(Attribute.ATTACK_SPEED);
         if (attackSpeedAttr != null) {
             this.attackSpeed = attackSpeedAttr.getBaseValue();
         }
 
         try {
-            AttributeInstance scaleAttr = player.getAttribute(Attribute.GENERIC_SCALE);
+            AttributeInstance scaleAttr = player.getAttribute(Attribute.SCALE);
             if (scaleAttr != null) {
                 this.size = scaleAttr.getBaseValue();
             }
@@ -719,7 +719,7 @@ public class PlayerStats {
         }
 
         try {
-            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
             if (miningSpeedAttr != null) {
                 this.miningSpeed = miningSpeedAttr.getBaseValue();
             }
@@ -796,10 +796,10 @@ public class PlayerStats {
     
     // Update the applyHealthRegeneration method to handle decimal values
     public void applyHealthRegeneration(Player player) {
-        if (player.getHealth() < player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue()) {
+        if (player.getHealth() < player.getAttribute(Attribute.MAX_HEALTH).getValue()) {
             double newHealth = Math.min(
                 player.getHealth() + healthRegen,
-                player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue()
+                player.getAttribute(Attribute.MAX_HEALTH).getValue()
             );
             player.setHealth(newHealth);
         }

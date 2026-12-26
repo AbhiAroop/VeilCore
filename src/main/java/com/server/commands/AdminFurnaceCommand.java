@@ -34,7 +34,7 @@ public class AdminFurnaceCommand implements CommandExecutor, TabCompleter {
     
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("mmo.admin.furnace")) {
+        if (!sender.hasPermission("veilcore.admin.furnace")) {
             sender.sendMessage(ChatColor.RED + "You don't have permission to use this command!");
             return true;
         }

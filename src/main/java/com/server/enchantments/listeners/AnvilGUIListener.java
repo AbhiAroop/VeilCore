@@ -150,7 +150,7 @@ public class AnvilGUIListener implements Listener {
      */
     private void openAnvilGUI(Player player, ArmorStand anvil) {
         // Check permissions
-        if (!player.hasPermission("mmo.anvil.use")) {
+        if (!player.hasPermission("veilcore.anvil.use")) {
             player.sendMessage(ChatColor.RED + "You don't have permission to use custom anvils!");
             return;
         }

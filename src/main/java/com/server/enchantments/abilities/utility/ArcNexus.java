@@ -40,7 +40,7 @@ import com.server.profiles.stats.PlayerStats;
  */
 public class ArcNexus extends CustomEnchantment {
     
-    private static final String ARC_NEXUS_MODIFIER = "mmo.arc_nexus.attack_speed";
+    private static final String ARC_NEXUS_MODIFIER = "veilcore.arc_nexus.attack_speed";
     
     // Stack mechanics
     private static class StackData {
@@ -220,7 +220,7 @@ public class ArcNexus extends CustomEnchantment {
      */
     private void applyAttackSpeedAttribute(Player player, double attackSpeedBonus) {
         try {
-            AttributeInstance attackSpeed = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
+            AttributeInstance attackSpeed = player.getAttribute(Attribute.ATTACK_SPEED);
             if (attackSpeed == null) return;
             
             // Remove existing Arc Nexus modifier

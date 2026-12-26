@@ -182,7 +182,7 @@ public class RangedDamageListener implements Listener {
         
         double healAmount = damage * (lifeStealPercent / 100.0);
         double currentHealth = shooter.getHealth();
-        double maxHealth = shooter.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue();
+        double maxHealth = shooter.getAttribute(Attribute.MAX_HEALTH).getValue();
         
         if (currentHealth < maxHealth && healAmount > 0) {
             double newHealth = Math.min(currentHealth + healAmount, maxHealth);

@@ -149,7 +149,7 @@ public class CombatListener implements Listener {
             
             // Get player's current and max health
             double currentHealth = player.getHealth();
-            double maxHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue();
+            double maxHealth = player.getAttribute(Attribute.MAX_HEALTH).getValue();
             
             // Only heal if player isn't at full health
             if (currentHealth < maxHealth && healAmount > 0) {

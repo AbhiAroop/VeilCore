@@ -414,7 +414,7 @@ public class CurrencyCommand implements CommandExecutor, TabCompleter {
             target = (Player) sender;
         } else {
             // Checking another player's balance requires permission
-            if (!sender.hasPermission("mmo.admin.balance")) {
+            if (!sender.hasPermission("veilcore.admin.balance")) {
                 sender.sendMessage(ChatColor.RED + "You don't have permission to check other players' balances");
                 return true;
             }
@@ -446,7 +446,7 @@ public class CurrencyCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatColor.AQUA + "Essence: " + CurrencyFormatter.formatEssence(profile.getEssence()));
         
         // Only show Bits to the player themselves or to admins
-        if (target == sender || sender.hasPermission("mmo.admin.balance")) {
+        if (target == sender || sender.hasPermission("veilcore.admin.balance")) {
             sender.sendMessage(ChatColor.GREEN + "Bits: " + CurrencyFormatter.formatBits(profile.getBits()));
         }
         
@@ -458,7 +458,7 @@ public class CurrencyCommand implements CommandExecutor, TabCompleter {
      */
     private boolean handleCurrencyAdminCommand(CommandSender sender, String[] args) {
         // Check permission
-        if (!sender.hasPermission("mmo.admin.currency")) {
+        if (!sender.hasPermission("veilcore.admin.currency")) {
             sender.sendMessage(ChatColor.RED + "You don't have permission to use this command");
             return true;
         }

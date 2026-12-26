@@ -88,7 +88,7 @@ public class PlayerListener implements Listener {
                     // Apply temporary attribute fixes BEFORE stat scanning
                     try {
                         // Apply temporary health increase to hold our value
-                        AttributeInstance maxHealthAttr = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+                        AttributeInstance maxHealthAttr = player.getAttribute(Attribute.MAX_HEALTH);
                         if (maxHealthAttr != null && Math.abs(player.getHealth() - 20.0) < 0.1 && storedHealth > 20.0) {
                             // Remove any existing modifiers first
                             for (AttributeModifier mod : new HashSet<>(maxHealthAttr.getModifiers())) {
@@ -98,7 +98,7 @@ public class PlayerListener implements Listener {
                             // Apply temp modifier (+200 ensures plenty of room)
                             AttributeModifier tempMod = new AttributeModifier(
                                 UUID.randomUUID(),
-                                "mmo.temp_health_fix",
+                                "veilcore.temp_health_fix",
                                 200.0,
                                 AttributeModifier.Operation.ADD_NUMBER
                             );
@@ -114,7 +114,7 @@ public class PlayerListener implements Listener {
                         }
                         
                         // Apply temporary mining speed fix - crucial for first join
-                        AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+                        AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
                         if (miningSpeedAttr != null) {
                             // Always apply, regardless of current value
                             // Remove any existing modifiers first
@@ -130,7 +130,7 @@ public class PlayerListener implements Listener {
                             if (miningSpeedBonus > 0) {
                                 AttributeModifier tempMod = new AttributeModifier(
                                     UUID.randomUUID(),
-                                    "mmo.temp_mining_speed_fix",
+                                    "veilcore.temp_mining_speed_fix",
                                     miningSpeedBonus,
                                     AttributeModifier.Operation.ADD_NUMBER
                                 );
@@ -144,7 +144,7 @@ public class PlayerListener implements Listener {
                         }
                         
                         // Apply temporary size fix - crucial for first join
-                        AttributeInstance scaleAttr = player.getAttribute(Attribute.GENERIC_SCALE);
+                        AttributeInstance scaleAttr = player.getAttribute(Attribute.SCALE);
                         if (scaleAttr != null) {
                             // Always apply, regardless of current value
                             // Remove any existing modifiers first
@@ -160,7 +160,7 @@ public class PlayerListener implements Listener {
                             if (sizeBonus != 0) {
                                 AttributeModifier tempMod = new AttributeModifier(
                                     UUID.randomUUID(),
-                                    "mmo.temp_size_fix",
+                                    "veilcore.temp_size_fix",
                                     sizeBonus,
                                     AttributeModifier.Operation.ADD_NUMBER
                                 );
@@ -174,7 +174,7 @@ public class PlayerListener implements Listener {
                         }
                         
                         // Apply temporary attack range fix - crucial for first join
-                        AttributeInstance rangeAttr = player.getAttribute(Attribute.PLAYER_ENTITY_INTERACTION_RANGE);
+                        AttributeInstance rangeAttr = player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
                         if (rangeAttr != null) {
                             // Always apply, regardless of current value
                             // Remove any existing modifiers first
@@ -190,7 +190,7 @@ public class PlayerListener implements Listener {
                             if (rangeBonus != 0) {
                                 AttributeModifier tempMod = new AttributeModifier(
                                     UUID.randomUUID(),
-                                    "mmo.temp_range_fix",
+                                    "veilcore.temp_range_fix",
                                     rangeBonus,
                                     AttributeModifier.Operation.ADD_NUMBER
                                 );
@@ -217,7 +217,7 @@ public class PlayerListener implements Listener {
                         @Override
                         public void run() {
                             if (player.isOnline()) {
-                                double maxHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue();
+                                double maxHealth = player.getAttribute(Attribute.MAX_HEALTH).getValue();
                                 double healthToSet = Math.min(storedHealth, maxHealth);
                                 
                                 // Set health directly - don't check current value as it might be wrong
@@ -264,23 +264,23 @@ public class PlayerListener implements Listener {
         initializeAttributes(player);
         
         // Reset health attribute to vanilla default first
-        if (player.getAttribute(Attribute.GENERIC_MAX_HEALTH) != null) {
+        if (player.getAttribute(Attribute.MAX_HEALTH) != null) {
             // First remove any existing modifiers
-            for (AttributeModifier mod : new HashSet<>(player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getModifiers())) {
-                player.getAttribute(Attribute.GENERIC_MAX_HEALTH).removeModifier(mod);
+            for (AttributeModifier mod : new HashSet<>(player.getAttribute(Attribute.MAX_HEALTH).getModifiers())) {
+                player.getAttribute(Attribute.MAX_HEALTH).removeModifier(mod);
             }
             
             // Set base value to vanilla (20.0)
-            player.getAttribute(Attribute.GENERIC_MAX_HEALTH).setBaseValue(20.0);
+            player.getAttribute(Attribute.MAX_HEALTH).setBaseValue(20.0);
             
             // Apply health bonus for 100 health instead of 20
             AttributeModifier healthMod = new AttributeModifier(
                 UUID.randomUUID(),
-                "mmo.initial_health",
+                "veilcore.initial_health",
                 80.0, // +80 to reach 100 total
                 AttributeModifier.Operation.ADD_NUMBER
             );
-            player.getAttribute(Attribute.GENERIC_MAX_HEALTH).addModifier(healthMod);
+            player.getAttribute(Attribute.MAX_HEALTH).addModifier(healthMod);
             
             // Set health to full (100) - default health stat
             player.setHealth(100.0);
@@ -372,7 +372,7 @@ public class PlayerListener implements Listener {
                                                 plugin.debugLog(DebugSystem.PROFILE,"Forced equipment scan for " + player.getName() + " after profile creation");
                                                 
                                                 // Log mining speed attribute status
-                                                AttributeInstance miningSpeed = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+                                                AttributeInstance miningSpeed = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
                                                 if (miningSpeed != null) {
                                                     plugin.debugLog(DebugSystem.PROFILE,"Mining speed attribute: base=" + miningSpeed.getBaseValue() + 
                                                         ", value=" + miningSpeed.getValue() + 
@@ -507,7 +507,7 @@ public class PlayerListener implements Listener {
             // These baseline modifiers ensure the attributes are properly registered in the game
 
             // HEALTH - Set base value and apply baseline
-            AttributeInstance healthAttr = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+            AttributeInstance healthAttr = player.getAttribute(Attribute.MAX_HEALTH);
             if (healthAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(healthAttr.getModifiers())) {
@@ -520,7 +520,7 @@ public class PlayerListener implements Listener {
                 // Apply baseline modifier for health
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.health.baseline",
+                    "veilcore.health.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -529,7 +529,7 @@ public class PlayerListener implements Listener {
                 // Apply health bonus for 100 health instead of 20
                 AttributeModifier healthMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.initial_health",
+                    "veilcore.initial_health",
                     80.0, // +80 to reach 100 total
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -542,7 +542,7 @@ public class PlayerListener implements Listener {
             }
             
             // MINING SPEED attribute
-            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
             if (miningSpeedAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(miningSpeedAttr.getModifiers())) {
@@ -555,7 +555,7 @@ public class PlayerListener implements Listener {
                 // Apply a permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.mining_speed.baseline",
+                    "veilcore.mining_speed.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -568,7 +568,7 @@ public class PlayerListener implements Listener {
             }
             
             // SCALE attribute
-            AttributeInstance scaleAttr = player.getAttribute(Attribute.GENERIC_SCALE);
+            AttributeInstance scaleAttr = player.getAttribute(Attribute.SCALE);
             if (scaleAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(scaleAttr.getModifiers())) {
@@ -581,7 +581,7 @@ public class PlayerListener implements Listener {
                 // Apply a permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.size.baseline",
+                    "veilcore.size.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -594,7 +594,7 @@ public class PlayerListener implements Listener {
             }
             
             // ATTACK RANGE attribute
-            AttributeInstance rangeAttr = player.getAttribute(Attribute.PLAYER_ENTITY_INTERACTION_RANGE);
+            AttributeInstance rangeAttr = player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
             if (rangeAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(rangeAttr.getModifiers())) {
@@ -607,7 +607,7 @@ public class PlayerListener implements Listener {
                 // Apply a permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.attack_range.baseline",
+                    "veilcore.attack_range.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -620,7 +620,7 @@ public class PlayerListener implements Listener {
             }
             
             // ATTACK SPEED attribute
-            AttributeInstance attackSpeedAttr = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
+            AttributeInstance attackSpeedAttr = player.getAttribute(Attribute.ATTACK_SPEED);
             if (attackSpeedAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(attackSpeedAttr.getModifiers())) {
@@ -633,7 +633,7 @@ public class PlayerListener implements Listener {
                 // Apply a permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.attack_speed.baseline",
+                    "veilcore.attack_speed.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -652,7 +652,7 @@ public class PlayerListener implements Listener {
         }
         // Initialize step height attribute
         try {
-            AttributeInstance stepHeightAttr = player.getAttribute(Attribute.GENERIC_STEP_HEIGHT);
+            AttributeInstance stepHeightAttr = player.getAttribute(Attribute.STEP_HEIGHT);
             if (stepHeightAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(stepHeightAttr.getModifiers())) {
@@ -665,7 +665,7 @@ public class PlayerListener implements Listener {
                 // Add permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.step_height.baseline",
+                    "veilcore.step_height.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -683,7 +683,7 @@ public class PlayerListener implements Listener {
         }
         // Initialize jump strength attribute
         try {
-            AttributeInstance jumpAttr = player.getAttribute(Attribute.GENERIC_JUMP_STRENGTH);
+            AttributeInstance jumpAttr = player.getAttribute(Attribute.JUMP_STRENGTH);
             if (jumpAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(jumpAttr.getModifiers())) {
@@ -696,7 +696,7 @@ public class PlayerListener implements Listener {
                 // Add permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.jump_strength.baseline",
+                    "veilcore.jump_strength.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );

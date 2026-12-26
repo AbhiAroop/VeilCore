@@ -49,7 +49,7 @@ public class AdminSkillsCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         // Check permission
-        if (!sender.hasPermission("mmo.admin.skills")) {
+        if (!sender.hasPermission("veilcore.admin.skills")) {
             sender.sendMessage(ChatColor.RED + "You don't have permission to use this command.");
             return true;
         }

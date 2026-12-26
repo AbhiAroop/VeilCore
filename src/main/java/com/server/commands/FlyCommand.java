@@ -24,7 +24,7 @@ public class FlyCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         // Check permission
-        if (!sender.hasPermission("mmo.admin.fly")) {
+        if (!sender.hasPermission("veilcore.admin.fly")) {
             sender.sendMessage(ChatColor.RED + "You don't have permission to use this command.");
             return true;
         }
@@ -102,7 +102,7 @@ public class FlyCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> completions = new ArrayList<>();
         
-        if (!sender.hasPermission("mmo.admin.fly")) {
+        if (!sender.hasPermission("veilcore.admin.fly")) {
             return completions;
         }
         

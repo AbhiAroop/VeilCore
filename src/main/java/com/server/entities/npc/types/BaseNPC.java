@@ -166,9 +166,9 @@ public abstract class BaseNPC implements NPCInteractionHandler {
                 livingEntity.setInvulnerable(false);
                 
                 // Set health attributes
-                if (livingEntity.getAttribute(Attribute.GENERIC_MAX_HEALTH) != null) {
+                if (livingEntity.getAttribute(Attribute.MAX_HEALTH) != null) {
                     // Set max health
-                    livingEntity.getAttribute(Attribute.GENERIC_MAX_HEALTH).setBaseValue(stats.getMaxHealth());
+                    livingEntity.getAttribute(Attribute.MAX_HEALTH).setBaseValue(stats.getMaxHealth());
                     // Set current health to max
                     livingEntity.setHealth(stats.getMaxHealth());
                 }

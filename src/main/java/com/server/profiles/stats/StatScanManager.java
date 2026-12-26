@@ -37,13 +37,13 @@ public class StatScanManager {
     private static final int SCAN_INTERVAL = 5; // Update every 5 ticks (1/4 second)
     
     // Attribute modifier name constants for proper tracking and removal
-    private static final String MMO_HEALTH_MODIFIER = "mmo.health";
-    private static final String MMO_SIZE_MODIFIER = "mmo.size";
-    private static final String MMO_ATTACK_RANGE_MODIFIER = "mmo.attack_range";
-    private static final String MMO_ATTACK_SPEED_MODIFIER = "mmo.attackspeed";
-    private static final String MMO_MOVEMENT_SPEED_MODIFIER = "mmo.movementspeed";
-    private static final String MMO_MINING_SPEED_MODIFIER = "mmo.mining_speed";
-    private static final String MMO_BUILD_RANGE_MODIFIER = "mmo.build_range";
+    private static final String MMO_HEALTH_MODIFIER = "veilcore.health";
+    private static final String MMO_SIZE_MODIFIER = "veilcore.size";
+    private static final String MMO_ATTACK_RANGE_MODIFIER = "veilcore.attack_range";
+    private static final String MMO_ATTACK_SPEED_MODIFIER = "veilcore.attackspeed";
+    private static final String MMO_MOVEMENT_SPEED_MODIFIER = "veilcore.movementspeed";
+    private static final String MMO_MINING_SPEED_MODIFIER = "veilcore.mining_speed";
+    private static final String MMO_BUILD_RANGE_MODIFIER = "veilcore.build_range";
     
     // Fixed UUIDs for each modifier type - ensures proper removal
     private static final UUID MMO_HEALTH_UUID = UUID.fromString("10000000-0000-0000-0000-000000000001");
@@ -263,7 +263,7 @@ public class StatScanManager {
             
             // Reset attributes but DO NOT modify health at all
             // Only reset modifiers so vanilla doesn't override values
-            AttributeInstance healthAttribute = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+            AttributeInstance healthAttribute = player.getAttribute(Attribute.MAX_HEALTH);
             if (healthAttribute != null) {
                 // Just remove modifiers, don't change base value or current health
                 removeModifiersByName(healthAttribute, MMO_HEALTH_MODIFIER);
@@ -271,27 +271,27 @@ public class StatScanManager {
             }
             
             // Reset attack speed attribute
-            AttributeInstance attackSpeedAttribute = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
+            AttributeInstance attackSpeedAttribute = player.getAttribute(Attribute.ATTACK_SPEED);
             if (attackSpeedAttribute != null) {
                 removeModifiersByName(attackSpeedAttribute, MMO_ATTACK_SPEED_MODIFIER);
                 attackSpeedAttribute.setBaseValue(0.5); // Our custom default
             }
 
             // Reset mining speed attribute
-            AttributeInstance miningSpeedAttribute = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+            AttributeInstance miningSpeedAttribute = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
             if (miningSpeedAttribute != null) {
                 removeModifiersByName(miningSpeedAttribute, MMO_MINING_SPEED_MODIFIER);
                 miningSpeedAttribute.setBaseValue(0.5); // Our custom default
             }
             
             // Reset size attribute
-            AttributeInstance scaleAttribute = player.getAttribute(Attribute.GENERIC_SCALE);
+            AttributeInstance scaleAttribute = player.getAttribute(Attribute.SCALE);
             if (scaleAttribute != null) {
                 removeModifiersByName(scaleAttribute, MMO_SIZE_MODIFIER);
                 // Don't reset base value as it's handled by baseline modifier
             }
 
-            AttributeInstance buildRangeAttribute = player.getAttribute(Attribute.PLAYER_BLOCK_INTERACTION_RANGE);
+            AttributeInstance buildRangeAttribute = player.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
             if (buildRangeAttribute != null) {
                 removeModifiersByName(buildRangeAttribute, MMO_BUILD_RANGE_MODIFIER);
                 // Don't reset base value as it's handled by baseline modifier
@@ -299,10 +299,10 @@ public class StatScanManager {
             
             // Reset step height attribute
             try {
-                AttributeInstance stepHeightAttribute = player.getAttribute(Attribute.GENERIC_STEP_HEIGHT);
+                AttributeInstance stepHeightAttribute = player.getAttribute(Attribute.STEP_HEIGHT);
                 if (stepHeightAttribute != null) {
                     for (AttributeModifier mod : new HashSet<>(stepHeightAttribute.getModifiers())) {
-                        if (mod.getName().equals("mmo.step_height")) {
+                        if (mod.getName().equals("veilcore.step_height")) {
                             stepHeightAttribute.removeModifier(mod);
                         }
                     }
@@ -314,10 +314,10 @@ public class StatScanManager {
             
             // Reset jump strength attribute
             try {
-                AttributeInstance jumpStrengthAttribute = player.getAttribute(Attribute.GENERIC_JUMP_STRENGTH);
+                AttributeInstance jumpStrengthAttribute = player.getAttribute(Attribute.JUMP_STRENGTH);
                 if (jumpStrengthAttribute != null) {
                     for (AttributeModifier mod : new HashSet<>(jumpStrengthAttribute.getModifiers())) {
-                        if (mod.getName().equals("mmo.jump_strength")) {
+                        if (mod.getName().equals("veilcore.jump_strength")) {
                             jumpStrengthAttribute.removeModifier(mod);
                         }
                     }
@@ -328,7 +328,7 @@ public class StatScanManager {
             }
             
             // Reset attack range attribute
-            AttributeInstance rangeAttribute = player.getAttribute(Attribute.PLAYER_ENTITY_INTERACTION_RANGE);
+            AttributeInstance rangeAttribute = player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
             if (rangeAttribute != null) {
                 removeModifiersByName(rangeAttribute, MMO_ATTACK_RANGE_MODIFIER);
                 // Don't reset base value as it's handled by baseline modifier
@@ -1185,7 +1185,7 @@ public class StatScanManager {
      */
     private void applyHealthAttribute(Player player, PlayerStats stats) {
         try {
-            AttributeInstance maxHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+            AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
             if (maxHealth != null) {
                 // CRITICAL: Store current health value BEFORE any attribute changes
                 double currentHealth = player.getHealth();
@@ -1289,7 +1289,7 @@ public class StatScanManager {
      */
     private void applyAttackSpeedAttribute(Player player, PlayerStats stats) {
         try {
-            AttributeInstance attackSpeed = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
+            AttributeInstance attackSpeed = player.getAttribute(Attribute.ATTACK_SPEED);
             if (attackSpeed != null) {
                 // Remove existing modifiers
                 removeModifiersByName(attackSpeed, MMO_ATTACK_SPEED_MODIFIER);
@@ -1326,7 +1326,7 @@ public class StatScanManager {
      */
     private void applyMovementSpeedAttribute(Player player, PlayerStats stats) {
         try {
-            AttributeInstance movementSpeed = player.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
+            AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
             if (movementSpeed != null) {
                 // Remove existing modifiers
                 removeModifiersByName(movementSpeed, MMO_MOVEMENT_SPEED_MODIFIER);
@@ -1350,7 +1350,7 @@ public class StatScanManager {
     private void applySizeAttribute(Player player, PlayerStats stats) {
         try {
             // 1. Update the GENERIC_SCALE attribute
-            AttributeInstance scaleAttribute = player.getAttribute(Attribute.GENERIC_SCALE);
+            AttributeInstance scaleAttribute = player.getAttribute(Attribute.SCALE);
             if (scaleAttribute != null) {
                 // Remove ALL existing modifiers to ensure clean slate
                 for (AttributeModifier mod : new HashSet<>(scaleAttribute.getModifiers())) {
@@ -1381,7 +1381,7 @@ public class StatScanManager {
                 
                 // 2. Update GENERIC_STEP_HEIGHT attribute based on size (0.6 * size)
                 try {
-                    AttributeInstance stepHeightAttribute = player.getAttribute(Attribute.GENERIC_STEP_HEIGHT);
+                    AttributeInstance stepHeightAttribute = player.getAttribute(Attribute.STEP_HEIGHT);
                     if (stepHeightAttribute != null) {
                         // Remove ALL existing modifiers
                         for (AttributeModifier mod : new HashSet<>(stepHeightAttribute.getModifiers())) {
@@ -1401,7 +1401,7 @@ public class StatScanManager {
                         if (stepHeightBonus != 0) {
                             AttributeModifier stepHeightMod = new AttributeModifier(
                                 MMO_STEP_HEIGHT_UUID,
-                                "mmo.step_height",
+                                "veilcore.step_height",
                                 stepHeightBonus,
                                 AttributeModifier.Operation.ADD_NUMBER
                             );
@@ -1423,7 +1423,7 @@ public class StatScanManager {
                 
                 // 3. Update GENERIC_JUMP_STRENGTH attribute based on size (0.42 * sqrt(size))
                 try {
-                    AttributeInstance jumpStrengthAttribute = player.getAttribute(Attribute.GENERIC_JUMP_STRENGTH);
+                    AttributeInstance jumpStrengthAttribute = player.getAttribute(Attribute.JUMP_STRENGTH);
                     if (jumpStrengthAttribute != null) {
                         // Remove ALL existing modifiers
                         for (AttributeModifier mod : new HashSet<>(jumpStrengthAttribute.getModifiers())) {
@@ -1443,7 +1443,7 @@ public class StatScanManager {
                         if (jumpStrengthBonus != 0) {
                             AttributeModifier jumpStrengthMod = new AttributeModifier(
                                 MMO_JUMP_STRENGTH_UUID,
-                                "mmo.jump_strength",
+                                "veilcore.jump_strength",
                                 jumpStrengthBonus,
                                 AttributeModifier.Operation.ADD_NUMBER
                             );
@@ -1476,7 +1476,7 @@ public class StatScanManager {
      */
     private void applyAttackRangeAttribute(Player player, PlayerStats stats) {
         try {
-            AttributeInstance rangeAttribute = player.getAttribute(Attribute.PLAYER_ENTITY_INTERACTION_RANGE);
+            AttributeInstance rangeAttribute = player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
             if (rangeAttribute != null) {
                 // Remove ALL existing modifiers
                 for (AttributeModifier mod : new HashSet<>(rangeAttribute.getModifiers())) {
@@ -1518,7 +1518,7 @@ public class StatScanManager {
      */
     private void applyBuildRangeAttribute(Player player, PlayerStats stats) {
         try {
-            AttributeInstance buildRangeAttribute = player.getAttribute(Attribute.PLAYER_BLOCK_INTERACTION_RANGE);
+            AttributeInstance buildRangeAttribute = player.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
             if (buildRangeAttribute != null) {
                 // Remove ALL existing modifiers
                 for (AttributeModifier mod : new HashSet<>(buildRangeAttribute.getModifiers())) {
@@ -1560,7 +1560,7 @@ public class StatScanManager {
      */
     private void applyMiningSpeedAttribute(Player player, PlayerStats stats) {
         try {
-            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
             if (miningSpeedAttr != null) {
                 // Debug the current state before modification
                 if (plugin.isDebugEnabled(DebugSystem.STATS)) {

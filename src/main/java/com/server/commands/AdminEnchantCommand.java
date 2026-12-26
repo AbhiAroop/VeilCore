@@ -35,7 +35,7 @@ public class AdminEnchantCommand implements CommandExecutor {
         Player player = (Player) sender;
         
         // Check permission
-        if (!player.hasPermission("mmo.admin.enchant")) {
+        if (!player.hasPermission("veilcore.admin.enchant")) {
             player.sendMessage(ChatColor.RED + "You don't have permission to use this command!");
             return true;
         }

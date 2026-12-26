@@ -40,7 +40,7 @@ import com.server.profiles.ProfileManager;
  */
 public class Veilborn extends CustomEnchantment {
     
-    private static final String VEILBORN_MODIFIER = "mmo.veilborn.movement_speed";
+    private static final String VEILBORN_MODIFIER = "veilcore.veilborn.movement_speed";
     
     // Double-tap sneak detection
     private static class SneakData {
@@ -198,7 +198,7 @@ public class Veilborn extends CustomEnchantment {
      */
     private void applyMovementSpeedAttribute(Player player, double speedBonus, int duration) {
         try {
-            AttributeInstance movementSpeed = player.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
+            AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
             if (movementSpeed == null) return;
             
             // Remove existing Veilborn modifier
@@ -251,7 +251,7 @@ public class Veilborn extends CustomEnchantment {
      */
     private void removeMovementSpeedAttribute(Player player) {
         try {
-            AttributeInstance movementSpeed = player.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
+            AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
             if (movementSpeed == null) return;
             
             for (AttributeModifier mod : movementSpeed.getModifiers()) {

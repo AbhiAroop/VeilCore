@@ -31,7 +31,7 @@ public class SpawnCustomMobCommand implements CommandExecutor, TabCompleter {
         Player player = (Player) sender;
         
         // Check permission
-        if (!player.hasPermission("mmo.spawnmob")) {
+        if (!player.hasPermission("veilcore.spawnmob")) {
             player.sendMessage("§cYou don't have permission to use this command.");
             return true;
         }

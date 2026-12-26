@@ -50,7 +50,7 @@ public class EnchantCommand implements CommandExecutor, TabCompleter {
     
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("mmo.admin.enchant")) {
+        if (!sender.hasPermission("veilcore.admin.enchant")) {
             sender.sendMessage(ChatColor.RED + "No permission!");
             return true;
         }

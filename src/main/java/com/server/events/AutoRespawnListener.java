@@ -79,7 +79,7 @@ public class AutoRespawnListener implements Listener {
                             int defaultHealth = profile.getStats().getHealth();
                             
                             // Ensure we don't exceed max health
-                            AttributeInstance maxHealthAttr = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+                            AttributeInstance maxHealthAttr = player.getAttribute(Attribute.MAX_HEALTH);
                             if (maxHealthAttr != null) {
                                 double maxHealth = maxHealthAttr.getValue();
                                 double healthToSet = Math.min(defaultHealth, maxHealth);

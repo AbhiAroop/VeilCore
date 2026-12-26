@@ -89,7 +89,7 @@ public class AdminStatsCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         // Check permission
-        if (!sender.hasPermission("mmo.admin.stats")) {
+        if (!sender.hasPermission("veilcore.admin.stats")) {
             sender.sendMessage(ChatColor.RED + "You don't have permission to use this command.");
             return true;
         }

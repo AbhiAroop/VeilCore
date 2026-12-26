@@ -112,7 +112,7 @@ public class HollowEdge extends CustomEnchantment {
         
         // Restore health
         double currentHealth = player.getHealth();
-        double maxHealth = player.getAttribute(org.bukkit.attribute.Attribute.GENERIC_MAX_HEALTH).getValue();
+        double maxHealth = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
         double newHealth = Math.min(currentHealth + healthRestore, maxHealth);
         player.setHealth(newHealth);
         

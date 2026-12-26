@@ -33,7 +33,7 @@ public class AdminProfileCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         // Check permission
-        if (!sender.hasPermission("mmo.admin.profile")) {
+        if (!sender.hasPermission("veilcore.admin.profile")) {
             sender.sendMessage(ChatColor.RED + "You don't have permission to use this command.");
             return true;
         }
@@ -367,7 +367,7 @@ public class AdminProfileCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         List<String> completions = new ArrayList<>();
         
-        if (!sender.hasPermission("mmo.admin.profile")) {
+        if (!sender.hasPermission("veilcore.admin.profile")) {
             return completions;
         }
         

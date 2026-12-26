@@ -97,7 +97,7 @@ public class HealthRegenerationManager {
      */
     private void applyHealthRegeneration(Player player, PlayerStats stats) {
             // Only apply if player is not at full health
-            double maxHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue();
+            double maxHealth = player.getAttribute(Attribute.MAX_HEALTH).getValue();
             double currentHealth = player.getHealth();
             
             if (currentHealth < maxHealth) {

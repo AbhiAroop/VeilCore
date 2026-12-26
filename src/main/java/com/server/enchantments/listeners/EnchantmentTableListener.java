@@ -58,7 +58,7 @@ public class EnchantmentTableListener implements Listener {
         }
         
         // Check permissions
-        if (!player.hasPermission("mmo.enchant.use")) {
+        if (!player.hasPermission("veilcore.enchant.use")) {
             player.sendMessage(ChatColor.RED + "You don't have permission to use enchantment altars!");
             return;
         }
@@ -111,7 +111,7 @@ public class EnchantmentTableListener implements Listener {
         }
         
         // Check permissions
-        if (!player.hasPermission("mmo.enchant.use")) {
+        if (!player.hasPermission("veilcore.enchant.use")) {
             player.sendMessage(ChatColor.RED + "You don't have permission to use enchantment altars!");
             return;
         }

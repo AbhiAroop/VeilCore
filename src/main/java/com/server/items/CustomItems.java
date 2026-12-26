@@ -206,7 +206,7 @@ public class CustomItems {
             0.0, // Same as golden helmet base armor
             AttributeModifier.Operation.ADD_NUMBER
         );
-        meta.addAttributeModifier(Attribute.GENERIC_ARMOR, armorModifier);
+        meta.addAttributeModifier(Attribute.ARMOR, armorModifier);
         
         item.setItemMeta(meta);
         

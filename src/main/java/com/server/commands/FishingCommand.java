@@ -28,7 +28,7 @@ public class FishingCommand implements CommandExecutor, TabCompleter {
         Player player = (Player) sender;
         
         // Check permission
-        if (!player.hasPermission("mmo.admin.fishing")) {
+        if (!player.hasPermission("veilcore.admin.fishing")) {
             player.sendMessage("§cYou don't have permission to use this command!");
             return true;
         }

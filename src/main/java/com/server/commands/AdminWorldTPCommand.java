@@ -39,7 +39,7 @@ public class AdminWorldTPCommand implements CommandExecutor, TabCompleter {
         Player player = (Player) sender;
         
         // Check permission
-        if (!player.hasPermission("mmo.admin.worldtp")) {
+        if (!player.hasPermission("veilcore.admin.worldtp")) {
             player.sendMessage("§cYou don't have permission to use this command!");
             return true;
         }

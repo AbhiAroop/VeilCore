@@ -44,7 +44,7 @@ public class RangedCombatManager implements Listener {
                     if (!player.isOnline()) return;
                     
                     try {
-                        AttributeInstance scaleAttribute = player.getAttribute(Attribute.GENERIC_SCALE);
+                        AttributeInstance scaleAttribute = player.getAttribute(Attribute.SCALE);
                         if (scaleAttribute != null) {
                             // Check if scale is abnormally high (over 1.8)
                             double currentScale = scaleAttribute.getValue();
@@ -66,7 +66,7 @@ public class RangedCombatManager implements Listener {
                                 // Use a maximum of 0.8 to ensure total scale stays at 1.8 or less
                                 AttributeModifier cappedMod = new AttributeModifier(
                                     UUID.randomUUID(),
-                                    "mmo.size.fixed",
+                                    "veilcore.size.fixed",
                                     0.8,  // Maximum 1.8 total size
                                     AttributeModifier.Operation.ADD_NUMBER
                                 );
@@ -79,7 +79,7 @@ public class RangedCombatManager implements Listener {
                                 
                                 if (plugin.isDebugEnabled(DebugSystem.COMBAT)) {
                                     // Check if the fix worked
-                                    double newScale = player.getAttribute(Attribute.GENERIC_SCALE).getValue();
+                                    double newScale = player.getAttribute(Attribute.SCALE).getValue();
                                     plugin.debugLog(DebugSystem.COMBAT,"Corrected scale value from " + currentScale + 
                                                 " to " + newScale + " for player: " + player.getName());
                                 }
@@ -103,11 +103,11 @@ public class RangedCombatManager implements Listener {
     public void resetAttributes(Player player) {
         try {
             // Reset health attribute
-            AttributeInstance healthAttribute = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+            AttributeInstance healthAttribute = player.getAttribute(Attribute.MAX_HEALTH);
             if (healthAttribute != null) {
                 // CRITICAL CHANGE: Only remove non-baseline modifiers
                 for (AttributeModifier modifier : new HashSet<>(healthAttribute.getModifiers())) {
-                    if (!modifier.getName().equals("mmo.health.baseline")) {
+                    if (!modifier.getName().equals("veilcore.health.baseline")) {
                         healthAttribute.removeModifier(modifier);
                     }
                 }
@@ -115,11 +115,11 @@ public class RangedCombatManager implements Listener {
             }
             
             // Reset attack range attribute
-            AttributeInstance attackRangeAttribute = player.getAttribute(Attribute.PLAYER_ENTITY_INTERACTION_RANGE);
+            AttributeInstance attackRangeAttribute = player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
             if (attackRangeAttribute != null) {
                 // CRITICAL CHANGE: Only remove non-baseline modifiers
                 for (AttributeModifier modifier : new HashSet<>(attackRangeAttribute.getModifiers())) {
-                    if (!modifier.getName().equals("mmo.attack_range.baseline")) {
+                    if (!modifier.getName().equals("veilcore.attack_range.baseline")) {
                         attackRangeAttribute.removeModifier(modifier);
                     }
                 }
@@ -127,11 +127,11 @@ public class RangedCombatManager implements Listener {
             }
             
             // Reset scale attribute
-            AttributeInstance scaleAttribute = player.getAttribute(Attribute.GENERIC_SCALE);
+            AttributeInstance scaleAttribute = player.getAttribute(Attribute.SCALE);
             if (scaleAttribute != null) {
                 // CRITICAL CHANGE: Only remove non-baseline modifiers
                 for (AttributeModifier modifier : new HashSet<>(scaleAttribute.getModifiers())) {
-                    if (!modifier.getName().equals("mmo.size.baseline")) {
+                    if (!modifier.getName().equals("veilcore.size.baseline")) {
                         scaleAttribute.removeModifier(modifier);
                     }
                 }
@@ -139,11 +139,11 @@ public class RangedCombatManager implements Listener {
             }
             
             // Reset mining speed attribute
-            AttributeInstance miningSpeedAttribute = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+            AttributeInstance miningSpeedAttribute = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
             if (miningSpeedAttribute != null) {
                 // CRITICAL CHANGE: Only remove non-baseline modifiers
                 for (AttributeModifier modifier : new HashSet<>(miningSpeedAttribute.getModifiers())) {
-                    if (!modifier.getName().equals("mmo.mining_speed.baseline")) {
+                    if (!modifier.getName().equals("veilcore.mining_speed.baseline")) {
                         miningSpeedAttribute.removeModifier(modifier);
                     }
                 }
@@ -151,11 +151,11 @@ public class RangedCombatManager implements Listener {
             }
             
             // Reset attack speed attribute
-            AttributeInstance attackSpeedAttribute = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
+            AttributeInstance attackSpeedAttribute = player.getAttribute(Attribute.ATTACK_SPEED);
             if (attackSpeedAttribute != null) {
                 // CRITICAL CHANGE: Only remove non-baseline modifiers
                 for (AttributeModifier modifier : new HashSet<>(attackSpeedAttribute.getModifiers())) {
-                    if (!modifier.getName().equals("mmo.attack_speed.baseline")) {
+                    if (!modifier.getName().equals("veilcore.attack_speed.baseline")) {
                         attackSpeedAttribute.removeModifier(modifier);
                     }
                 }
@@ -163,7 +163,7 @@ public class RangedCombatManager implements Listener {
             }
             
             // Reset movement speed attribute
-            AttributeInstance movementSpeedAttribute = player.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
+            AttributeInstance movementSpeedAttribute = player.getAttribute(Attribute.MOVEMENT_SPEED);
             if (movementSpeedAttribute != null) {
                 Set<AttributeModifier> speedModifiers = new HashSet<>(movementSpeedAttribute.getModifiers());
                 for (AttributeModifier modifier : speedModifiers) {
@@ -173,7 +173,7 @@ public class RangedCombatManager implements Listener {
             }
             
             // Reset attack damage attribute
-            AttributeInstance attackDamageAttribute = player.getAttribute(Attribute.GENERIC_ATTACK_DAMAGE);
+            AttributeInstance attackDamageAttribute = player.getAttribute(Attribute.ATTACK_DAMAGE);
             if (attackDamageAttribute != null) {
                 Set<AttributeModifier> damageModifiers = new HashSet<>(attackDamageAttribute.getModifiers());
                 for (AttributeModifier modifier : damageModifiers) {
@@ -183,11 +183,11 @@ public class RangedCombatManager implements Listener {
             }
 
             // Reset build range attribute
-            AttributeInstance buildRangeAttribute = player.getAttribute(Attribute.PLAYER_BLOCK_INTERACTION_RANGE);
+            AttributeInstance buildRangeAttribute = player.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
             if (buildRangeAttribute != null) {
                 // CRITICAL CHANGE: Only remove non-baseline modifiers
                 for (AttributeModifier modifier : new HashSet<>(buildRangeAttribute.getModifiers())) {
-                    if (!modifier.getName().equals("mmo.build_range.baseline")) {
+                    if (!modifier.getName().equals("veilcore.build_range.baseline")) {
                         buildRangeAttribute.removeModifier(modifier);
                     }
                 }

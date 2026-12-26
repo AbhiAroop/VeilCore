@@ -92,7 +92,7 @@ import com.server.profiles.stats.health.HealthRegenerationManager;
 
 public class Main extends JavaPlugin {
     private static Main instance;
-    private static final Logger LOGGER = Logger.getLogger("mmo");
+    private static final Logger LOGGER = Logger.getLogger("VeilCore");
     private ActionBarManager actionBarManager;
     private MobDisplayManager mobDisplayManager;
     private DamageIndicatorManager damageIndicatorManager;
@@ -115,33 +115,33 @@ public class Main extends JavaPlugin {
     public void onEnable() {
         instance = this;
         
-        // Check if ModelEngine is loaded
-        if (getServer().getPluginManager().getPlugin("ModelEngine") == null) {
+        // Check if VeilCoreModels is loaded
+        if (getServer().getPluginManager().getPlugin("VeilCoreModels") == null) {
             getLogger().severe("========================================");
-            getLogger().severe("ModelEngine plugin not found!");
-            getLogger().severe("This plugin requires ModelEngine to work.");
-            getLogger().severe("Please install ModelEngine and restart the server.");
+            getLogger().severe("VeilCoreModels plugin not found!");
+            getLogger().severe("This plugin requires VeilCoreModels to work.");
+            getLogger().severe("Please install VeilCoreModels and restart the server.");
             getLogger().severe("========================================");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        
-        // Schedule a delayed check for ModelEngine API initialization
-        // ModelEngine loads models asynchronously, so we need to wait
+
+        // Schedule a delayed check for VeilCoreModels API initialization
         getServer().getScheduler().runTaskLater(this, () -> {
-            if (com.ticxo.modelengine.api.ModelEngineAPI.getAPI() == null) {
+            com.veilcoremodels.api.VeilCoreModelsAPI api = getServer().getServicesManager().load(com.veilcoremodels.api.VeilCoreModelsAPI.class);
+            if (api == null) {
                 getLogger().severe("========================================");
-                getLogger().severe("ModelEngine API failed to initialize!");
+                getLogger().severe("VeilCoreModels API failed to initialize!");
                 getLogger().severe("Custom mobs will NOT work properly.");
-                getLogger().severe("Please check ModelEngine configuration.");
+                getLogger().severe("Please check VeilCoreModels configuration.");
                 getLogger().severe("========================================");
             } else {
                 getLogger().info("========================================");
-                getLogger().info("ModelEngine API successfully initialized!");
+                getLogger().info("VeilCoreModels API successfully initialized!");
                 getLogger().info("Custom mobs are ready to spawn.");
                 getLogger().info("========================================");
             }
-        }, 100L); // Wait 5 seconds (100 ticks) for ModelEngine to fully load
+        }, 100L);
         
         // Initialize managers
         actionBarManager = new ActionBarManager(this);
@@ -236,7 +236,7 @@ public class Main extends JavaPlugin {
             getLogger().info("=========================================");
         }
         
-        getLogger().info("mmo enabled with ModelEngine integration");
+        getLogger().info("VeilCore enabled with VeilCoreModels integration");
     }
 
     @Override
@@ -313,7 +313,7 @@ public class Main extends JavaPlugin {
             CustomFurnaceManager.getInstance().shutdown();
         }
         
-        LOGGER.info("mmo disabled");
+        LOGGER.info("VeilCore disabled");
     }
 
     private void registerListeners() {

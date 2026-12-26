@@ -329,7 +329,6 @@ com\server\islands\listeners\IslandRedstoneListener.class
 com\server\abilities\AbilityManager$3$1.class
 com\server\entities\npc\NPCManager.class
 com\server\enchantments\abilities\EmberVeil.class
-com\server\profiles\skills\skills\farming\botany\BreederGUI$1.class
 com\server\entities\npc\CombatHandler$3$1.class
 com\server\profiles\skills\trees\SkillTree.class
 com\server\debug\DebugManager$DebugSystem.class

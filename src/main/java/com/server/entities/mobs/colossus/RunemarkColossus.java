@@ -63,8 +63,8 @@ public class RunemarkColossus extends CustomMob {
                 registerDamageCancellationListener(entity);
                 
                 // Customize movement speed
-                if (entity.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED) != null) {
-                    entity.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED).setBaseValue(0.22);
+                if (entity.getAttribute(Attribute.MOVEMENT_SPEED) != null) {
+                    entity.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0.22);
                 }
                 
                 // Store the stats in the entity manager

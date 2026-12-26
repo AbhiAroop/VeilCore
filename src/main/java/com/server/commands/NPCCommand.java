@@ -57,7 +57,7 @@ public class NPCCommand implements CommandExecutor, TabCompleter {
         
         Player player = (Player) sender;
         
-        if (!player.hasPermission("mmo.command.npc")) {
+        if (!player.hasPermission("veilcore.command.npc")) {
             player.sendMessage(ChatColor.RED + "You don't have permission to use this command.");
             return true;
         }

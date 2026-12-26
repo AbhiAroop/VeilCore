@@ -185,7 +185,7 @@ public class ProfileManager {
         // IMPORTANT FIX: Initialize mining speed attribute properly before loading profile
         if (isFirstProfileAccess) {
             try {
-                AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+                AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
                 if (miningSpeedAttr != null) {
                     // Remove any existing modifiers
                     for (AttributeModifier mod : new HashSet<>(miningSpeedAttr.getModifiers())) {
@@ -323,7 +323,7 @@ public class ProfileManager {
             // in the game and recognized for equipment bonuses
 
             // Initialize mining speed attribute
-            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
             if (miningSpeedAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(miningSpeedAttr.getModifiers())) {
@@ -336,7 +336,7 @@ public class ProfileManager {
                 // Add permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.mining_speed.baseline",
+                    "veilcore.mining_speed.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -344,7 +344,7 @@ public class ProfileManager {
             }
             
             // Initialize scale attribute
-            AttributeInstance scaleAttr = player.getAttribute(Attribute.GENERIC_SCALE);
+            AttributeInstance scaleAttr = player.getAttribute(Attribute.SCALE);
             if (scaleAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(scaleAttr.getModifiers())) {
@@ -357,7 +357,7 @@ public class ProfileManager {
                 // Add permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.size.baseline",
+                    "veilcore.size.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -365,7 +365,7 @@ public class ProfileManager {
             }
             
             // Initialize attack range attribute
-            AttributeInstance rangeAttr = player.getAttribute(Attribute.PLAYER_ENTITY_INTERACTION_RANGE);
+            AttributeInstance rangeAttr = player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
             if (rangeAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(rangeAttr.getModifiers())) {
@@ -378,7 +378,7 @@ public class ProfileManager {
                 // Add permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.attack_range.baseline",
+                    "veilcore.attack_range.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -386,7 +386,7 @@ public class ProfileManager {
             }
             
             // Initialize attack speed attribute
-            AttributeInstance attackSpeedAttr = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
+            AttributeInstance attackSpeedAttr = player.getAttribute(Attribute.ATTACK_SPEED);
             if (attackSpeedAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(attackSpeedAttr.getModifiers())) {
@@ -399,7 +399,7 @@ public class ProfileManager {
                 // Add permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.attack_speed.baseline",
+                    "veilcore.attack_speed.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -407,7 +407,7 @@ public class ProfileManager {
             }
 
             // Initialize build range attribute
-            AttributeInstance buildRangeAttr = player.getAttribute(Attribute.PLAYER_BLOCK_INTERACTION_RANGE);
+            AttributeInstance buildRangeAttr = player.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
             if (buildRangeAttr != null) {
                 // Remove any existing modifiers
                 for (AttributeModifier mod : new HashSet<>(buildRangeAttr.getModifiers())) {
@@ -420,7 +420,7 @@ public class ProfileManager {
                 // Add permanent baseline modifier
                 AttributeModifier baselineMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.build_range.baseline",
+                    "veilcore.build_range.baseline",
                     0.0,
                     AttributeModifier.Operation.ADD_NUMBER
                 );

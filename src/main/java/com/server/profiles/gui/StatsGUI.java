@@ -80,14 +80,14 @@ public class StatsGUI {
         
         // Get current attack speed from attribute
         double currentAttackSpeed = stats.getAttackSpeed();
-        AttributeInstance attackSpeedAttr = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
+        AttributeInstance attackSpeedAttr = player.getAttribute(Attribute.ATTACK_SPEED);
         if (attackSpeedAttr != null) {
             currentAttackSpeed = attackSpeedAttr.getValue();
         }
         
         // Get current movement speed from attribute
         double currentMovementSpeed = stats.getSpeed();
-        AttributeInstance movementSpeedAttr = player.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
+        AttributeInstance movementSpeedAttr = player.getAttribute(Attribute.MOVEMENT_SPEED);
         if (movementSpeedAttr != null) {
             currentMovementSpeed = movementSpeedAttr.getValue();
         }

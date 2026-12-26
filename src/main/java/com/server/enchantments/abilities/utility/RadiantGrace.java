@@ -122,7 +122,7 @@ public class RadiantGrace extends CustomEnchantment {
             
             // Apply healing
             double currentHealth = ally.getHealth();
-            double maxHealth = ally.getAttribute(org.bukkit.attribute.Attribute.GENERIC_MAX_HEALTH).getValue();
+            double maxHealth = ally.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
             double newHealth = Math.min(currentHealth + finalHealAmount, maxHealth);
             ally.setHealth(newHealth);
             

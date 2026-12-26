@@ -144,7 +144,7 @@ public class PlayerProfile {
         // IMPORTANT: Set health BEFORE teleporting to avoid health reset issues
         // First handle the max health attribute to ensure the player can hold the stored health value
         AttributeInstance maxHealthAttr;
-        maxHealthAttr = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+        maxHealthAttr = player.getAttribute(Attribute.MAX_HEALTH);
         if (maxHealthAttr != null) {
             // Remove any existing modifiers for clean state
             for (AttributeModifier mod : new HashSet<>(maxHealthAttr.getModifiers())) {
@@ -159,7 +159,7 @@ public class PlayerProfile {
             if (healthBonus > 0) {
                 AttributeModifier healthMod = new AttributeModifier(
                     UUID.randomUUID(),
-                    "mmo.max_health",
+                    "veilcore.max_health",
                     healthBonus,
                     AttributeModifier.Operation.ADD_NUMBER
                 );
@@ -204,7 +204,7 @@ public class PlayerProfile {
         if (Main.getInstance().isDebugMode()) {
             Main.getInstance().getLogger().info("Profile saved for " + player.getName() + 
                                     " with health: " + currentHealth + "/" + 
-                                    player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue());
+                                    player.getAttribute(Attribute.MAX_HEALTH).getValue());
         }
     }
 

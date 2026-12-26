@@ -1,18 +1,18 @@
-﻿name: mmo
+name: VeilCore
 main: com.server.Main
-version: 0.0.1
-api-version: 1.21.1
-description: MMO plugin for Minecraft servers
-depend: [ModelEngine]
+version: 1.0.0-SNAPSHOT
+api-version: '1.21'
+description: VeilCore MMO plugin for Minecraft servers
+depend: [VeilCoreModels]
 softdepend: [Geyser, SlimeWorldPlugin]
 commands:
   enchant:
     description: Admin command for custom enchantment system
     usage: /enchant <add|give|test|info|inspect|list|debug|clear|reload|spawn> [args]
-    permission: mmo.admin.enchant
+    permission: veilcore.admin.enchant
     aliases: [ench, mmoe, adminenchant, aench, addenchant]
   menu:
-    description: Opens the MMO menu
+    description: Opens the VeilCore menu
     usage: /menu
     aliases: [mmomenu]
   profile:
@@ -22,7 +22,7 @@ commands:
   stats:
     description: Opens the stats menu
     usage: /stats
-    aliases: [mmostats]   
+    aliases: [mmostats]
   cosmetics:
     description: Opens the cosmetic equipment menu
     usage: /cosmetics
@@ -38,11 +38,11 @@ commands:
   debugmode:
     description: Toggle debug mode for specific systems or all systems
     usage: /debugmode [system|list]
-    permission: mmo.admin
+    permission: veilcore.admin
   fly:
     description: Toggle flight mode for yourself or another player
     usage: /fly [player] [on|off]
-    permission: mmo.admin.fly
+    permission: veilcore.admin.fly
     aliases: [togglefly]
   balance:
     description: Check your currency balances
@@ -51,7 +51,7 @@ commands:
   currency:
     description: Manage currencies (admin)
     usage: /currency <give|take|set> <player> <amount> <type>
-    permission: mmo.admin.currency
+    permission: veilcore.admin.currency
   pay:
     description: Send currency to another player
     usage: /pay <player> <amount> [currency]
@@ -64,11 +64,11 @@ commands:
   spawnmob:
     description: Spawn a custom mob
     usage: /spawnmob <type>
-    permission: mmo.spawnmob
+    permission: veilcore.spawnmob
   animdebug:
     description: Debug custom mob animations
     usage: /animdebug <animation> [entityType]
-    permission: mmo.admin
+    permission: veilcore.admin
   skills:
     description: Opens the skills menu
     usage: /skills
@@ -76,35 +76,35 @@ commands:
   adminstats:
     description: Admin command to manage player stats
     usage: /<command> <player> <stat> <value|default> OR /<command> <reset|list> <player>
-    permission: mmo.admin.stats
+    permission: veilcore.admin.stats
     aliases: [astats]
   admintokens:
     description: Admin command to manage player skill tokens
     usage: /<command> <player> <skill> <amount> OR /<command> <reset|list> <player>
-    permission: mmo.admin.tokens
+    permission: veilcore.admin.tokens
     aliases: [atokens]
   adminskills:
     description: Admin command to manage player skill levels and XP
     usage: /<command> <player> <skill> <level|xp> <value> OR /<command> <reset|list> <player>
-    permission: mmo.admin.skills
+    permission: veilcore.admin.skills
     aliases: [askills, askill]
   crystal:
     description: Manage crystals for the GemCarving skill
     usage: /crystal <summon|remove|give> [arguments]
-    permission: mmo.command.crystal
+    permission: veilcore.command.crystal
   gemtool:
     description: Get a gem carving tool
     usage: /gemtool [player]
-    permission: mmo.command.gemtool
+    permission: veilcore.command.gemtool
   mmonpc:
-    description: Create and manage NPCs for the MMO system
+    description: Create and manage NPCs for the VeilCore system
     usage: /mmonpc <create|remove|list> [args]
-    permission: mmo.admin.npc
+    permission: veilcore.admin.npc
     aliases: [mmopnpc, mnpc]
   adminprofile:
     description: Admin command to manage player profile levels and XP
     usage: /<command> <player> <level|xp|add> <value> OR /<command> <list|info> <player>
-    permission: mmo.admin.profile
+    permission: veilcore.admin.profile
     aliases: [aprofile, adminpro]
   crafting:
     description: Open the custom crafting table
@@ -113,7 +113,7 @@ commands:
   adminfurnace:
     description: Administrative commands for custom furnaces
     usage: /adminfurnace <create|remove|list|info|give|settemp|addfuel|debug>
-    permission: mmo.admin.furnace
+    permission: veilcore.admin.furnace
     aliases: [afurnace, adminf]
   island:
     description: Island management commands
@@ -127,76 +127,74 @@ commands:
   botany:
     description: Botany system admin commands for custom crops
     usage: /botany [give|info|nearby|list|reload|clear|breeder]
-    permission: mmo.admin.botany
+    permission: veilcore.admin.botany
     aliases: [crops, customcrops]
   fishing:
     description: Fishing system admin commands for baits and testing
     usage: /fishing [bait|listbaits]
-    permission: mmo.admin.fishing
+    permission: veilcore.admin.fishing
     aliases: [fish]
   adminworldtp:
     description: Create and manage admin build worlds for testing and creating structures
     usage: /adminworldtp <create|tp|delete|list> <name>
-    permission: mmo.admin.worldtp
+    permission: veilcore.admin.worldtp
     aliases: [awtp, buildworld, adminworld]
 
 permissions:
-  mmo.admin:
+  veilcore.admin:
     description: Grants access to administrative commands
     default: op
-  mmo.admin.fly:
+  veilcore.admin.fly:
     description: Allows toggling flight mode for self and others
     default: op
-  mmo.admin.currency:
+  veilcore.admin.currency:
     description: Allows managing player currencies
     default: op
-  mmo.spawnmob:
+  veilcore.spawnmob:
     description: Allows to spawn custom entities
     default: op
-  mmo.animdebug:
+  veilcore.animdebug:
     description: Grants access to animation debug commands
     default: op
-  mmo.admin.stats:
+  veilcore.admin.stats:
     description: Allows managing player stats
     default: op
-  mmo.admin.tokens:
+  veilcore.admin.tokens:
     description: Allows managing player skill tokens
     default: op
-  mmo.admin.tokens.showempty:
+  veilcore.admin.tokens.showempty:
     description: Shows skills with 0 tokens in token listings
     default: op
-  mmo.admin.skills:
+  veilcore.admin.skills:
     description: Allows managing player skill levels and XP
     default: op
-  mmo.command.crystal:
+  veilcore.command.crystal:
     description: Manage crystals for the GemCarving skill
     default: op
-  mmo.command.gemtool:
+  veilcore.command.gemtool:
     description: Get a gem carving tool
     default: op
-  mmo.admin.npc:
+  veilcore.admin.npc:
     description: Allows creating and managing NPCs
     default: op
-  mmo.admin.profile:
+  veilcore.admin.profile:
     description: Allows managing player profile levels and XP
     default: op
-  mmo.admin.furnace:
+  veilcore.admin.furnace:
     description: Administrative commands for custom furnaces
     default: op
-  mmo.admin.enchant:
+  veilcore.admin.enchant:
     description: Administrative commands for custom enchanting system
     default: op
   island.admin:
     description: Allows managing islands, tokens, levels, and challenges
     default: op
-  mmo.admin.botany:
+  veilcore.admin.botany:
     description: Allows managing custom crops and Botany system
     default: op
-  mmo.admin.fishing:
+  veilcore.admin.fishing:
     description: Allows managing fishing baits and system
     default: op
-  mmo.admin.worldtp:
+  veilcore.admin.worldtp:
     description: Allows teleporting to the admin build world
     default: op
-
-

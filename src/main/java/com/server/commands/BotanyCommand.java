@@ -34,7 +34,7 @@ public class BotanyCommand implements CommandExecutor, TabCompleter {
         Player player = (Player) sender;
         
         // Check permission
-        if (!player.hasPermission("mmo.admin.botany")) {
+        if (!player.hasPermission("veilcore.admin.botany")) {
             player.sendMessage("§cYou don't have permission to use this command!");
             return true;
         }

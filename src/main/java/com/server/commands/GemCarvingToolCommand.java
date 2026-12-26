@@ -30,7 +30,7 @@ public class GemCarvingToolCommand implements CommandExecutor, TabCompleter {
     
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
-        if (!sender.hasPermission("mmo.command.gemtool")) {
+        if (!sender.hasPermission("veilcore.command.gemtool")) {
             sender.sendMessage(ChatColor.RED + "You don't have permission to use this command.");
             return true;
         }
