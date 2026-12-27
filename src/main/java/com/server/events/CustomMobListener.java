@@ -38,7 +38,7 @@ public class CustomMobListener implements Listener {
     /**
      * Handle general damage to custom mobs
      */
-    @EventHandler(priority = EventPriority.NORMAL)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof LivingEntity)) return;
         
@@ -47,13 +47,6 @@ public class CustomMobListener implements Listener {
         // Check if it's a custom mob
         if (plugin.getCustomEntityManager().isCustomMob(entity)) {
             refreshHealthAfterEvent(entity);
-            
-            // For proper visual feedback, play hurt animation when mob takes damage
-            // Note: This is now handled by the individual custom mob classes for specific behaviors
-            // But we'll keep this as a fallback for general damage events
-            if (!entity.isDead()) {
-                plugin.getCustomEntityManager().playAnimation(entity, "hurt");
-            }
         }
     }
 
@@ -105,7 +98,7 @@ public class CustomMobListener implements Listener {
     /**
      * Handle early entity death to play death animations
      */
-    @EventHandler(priority = EventPriority.LOW)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityDeathEarly(EntityDeathEvent event) {
         LivingEntity entity = event.getEntity();
         

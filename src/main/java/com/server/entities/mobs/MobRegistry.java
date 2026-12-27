@@ -1,6 +1,7 @@
 package com.server.entities.mobs;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.bukkit.Location;
@@ -14,6 +15,7 @@ import com.server.entities.mobs.colossus.DuneetchedColossus;
 import com.server.entities.mobs.colossus.RunemarkColossus;
 import com.server.entities.mobs.colossus.VerdigranColossus;
 import com.server.entities.mobs.duskhollow.DuskhollowFang;
+import com.server.entities.mobs.modeled.ModeledMobRoster;
 
 /**
  * Registry for custom mobs
@@ -48,6 +50,7 @@ public class MobRegistry {
         CinderColossus cinderColossus = new CinderColossus(plugin, entityManager);
         mobTypes.put("cindercolossus", cinderColossus);
         plugin.getServer().getPluginManager().registerEvents(cinderColossus, plugin);
+        ModeledMobRoster.register(plugin, entityManager, mobTypes::put);
         // mobTypes.put("ghost", new Ghost(plugin, entityManager));
         // mobTypes.put("lich", new Lich(plugin, entityManager));
         
@@ -62,7 +65,7 @@ public class MobRegistry {
      * @return The spawned entity or null if not found
      */
     public LivingEntity spawnMob(String mobTypeId, Location location) {
-        CustomMob mobType = mobTypes.get(mobTypeId.toLowerCase());
+        CustomMob mobType = getMobType(mobTypeId);
         if (mobType == null) {
             plugin.debugLog(DebugSystem.ENTITY,"Unknown mob type: " + mobTypeId);
             return null;
@@ -78,7 +81,14 @@ public class MobRegistry {
      * @return The custom mob or null if not found
      */
     public CustomMob getMobType(String mobTypeId) {
-        return mobTypes.get(mobTypeId.toLowerCase());
+        String id = mobTypeId.toLowerCase(Locale.ROOT);
+        CustomMob mob = mobTypes.get(id);
+        if (mob != null) return mob;
+        String compactId = id.replace("_", "");
+        return mobTypes.entrySet().stream()
+                .filter(entry -> entry.getKey().replace("_", "").equals(compactId))
+                .map(Map.Entry::getValue)
+                .findFirst().orElse(null);
     }
     
     /**

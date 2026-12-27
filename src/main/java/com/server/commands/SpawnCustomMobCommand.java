@@ -2,6 +2,7 @@ package com.server.commands;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -42,13 +43,19 @@ public class SpawnCustomMobCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         
-        String mobType = args[0].toLowerCase();
+        String mobType = args[0].toLowerCase(Locale.ROOT);
         
         // Spawn the mob
         if (plugin.getCustomEntityManager().spawnCustomMobByType(mobType, player.getLocation()) != null) {
             player.sendMessage("§aSpawned a " + mobType + ".");
         } else {
-            player.sendMessage("§cUnknown mob type: " + mobType);
+            var definition = plugin.getCustomEntityManager().getMobRegistry().getMobType(mobType);
+            if (definition == null) {
+                player.sendMessage("§cUnknown mob type: " + mobType);
+            } else {
+                player.sendMessage("§cCould not spawn " + mobType + ". Check that VeilCoreModels has loaded "
+                        + definition.getModelId() + " and check the server log.");
+            }
         }
         
         return true;
@@ -61,9 +68,10 @@ public class SpawnCustomMobCommand implements CommandExecutor, TabCompleter {
             Map<String, ?> mobTypes = plugin.getCustomEntityManager().getMobRegistry().getMobTypes();
             
             // Return matching mob types
-            String prefix = args[0].toLowerCase();
+            String prefix = args[0].toLowerCase(Locale.ROOT);
             return mobTypes.keySet().stream()
                     .filter(type -> type.startsWith(prefix))
+                    .sorted()
                     .collect(Collectors.toList());
         }
         return new ArrayList<>();
