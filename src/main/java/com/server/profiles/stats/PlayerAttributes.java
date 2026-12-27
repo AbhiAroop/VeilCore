@@ -11,6 +11,10 @@ import org.bukkit.entity.Player;
 /** One transient modifier per stat. Leave potion, equipment and third-party modifiers intact. */
 final class PlayerAttributes {
     private record Binding(Attribute attribute, NamespacedKey key, UUID legacyId) {
+        Binding(Attribute attribute, String name) {
+            this(attribute, new NamespacedKey("veilcore", "stats/" + name), null);
+        }
+
         Binding(Attribute attribute, String name, int legacyId) {
             this(attribute, new NamespacedKey("veilcore", "stats/" + name),
                     UUID.fromString("10000000-0000-0000-0000-00000000000" + legacyId));
@@ -19,11 +23,15 @@ final class PlayerAttributes {
         void set(Player player, double target) {
             var instance = player.getAttribute(attribute);
             if (instance == null) return;
-            double amount = target - instance.getDefaultValue();
+            // Paper's generic defaults differ from player bases (movement 0.7 vs 0.1, damage 2 vs 1).
+            // Using the unmodified base also keeps sprint, potion and other plugins' modifiers independent.
+            double amount = target - instance.getBaseValue();
             var old = instance.getModifier(key);
-            if (old != null && old.getAmount() == amount) return;
+            boolean needed = Double.isFinite(amount) && Math.abs(amount) > 1e-7;
+            if (old != null && needed && old.getAmount() == amount
+                    && old.getOperation() == AttributeModifier.Operation.ADD_NUMBER) return;
             if (old != null) instance.removeModifier(key);
-            if (Double.isFinite(amount) && Math.abs(amount) > 1e-8) {
+            if (needed) {
                 instance.addTransientModifier(new AttributeModifier(key, amount, AttributeModifier.Operation.ADD_NUMBER));
             }
         }
@@ -32,6 +40,7 @@ final class PlayerAttributes {
             var instance = player.getAttribute(attribute);
             if (instance == null) return;
             instance.removeModifier(key);
+            if (legacyId == null) return;
             // Older versions used UUID-based, saved modifiers and changed a few base values.
             for (var modifier : instance.getModifiers()) {
                 if (modifier.getKey().getKey().equals(legacyId.toString()) || modifier.getName().startsWith("veilcore.")) {
@@ -55,7 +64,11 @@ final class PlayerAttributes {
     private static final Binding STEP = new Binding(Attribute.STEP_HEIGHT, "step_height", 7);
     private static final Binding JUMP = new Binding(Attribute.JUMP_STRENGTH, "jump_strength", 8);
     private static final Binding MOVE = new Binding(Attribute.MOVEMENT_SPEED, "movement_speed", 9);
-    private static final List<Binding> ALL = List.of(HEALTH, SIZE, REACH, ATTACK, MINING, BUILD, STEP, JUMP, MOVE);
+    private static final Binding DAMAGE = new Binding(Attribute.ATTACK_DAMAGE, "physical_damage");
+    private static final Binding ARMOR = new Binding(Attribute.ARMOR, "armor");
+    private static final Binding LUCK = new Binding(Attribute.LUCK, "luck");
+    private static final List<Binding> ALL = List.of(HEALTH, SIZE, REACH, ATTACK, MINING, BUILD, STEP, JUMP,
+            MOVE, DAMAGE, ARMOR, LUCK);
 
     static void clear(Player player) {
         ALL.forEach(binding -> binding.clear(player));
@@ -67,6 +80,9 @@ final class PlayerAttributes {
         SIZE.set(player, stats.getSize());
         REACH.set(player, stats.getAttackRange());
         ATTACK.set(player, stats.getAttackSpeed());
+        DAMAGE.set(player, stats.getPhysicalDamage());
+        ARMOR.set(player, stats.getArmor());
+        LUCK.set(player, stats.getLuck());
         MINING.set(player, stats.getMiningSpeed());
         BUILD.set(player, stats.getBuildRange());
         STEP.set(player, .6 * stats.getSize());

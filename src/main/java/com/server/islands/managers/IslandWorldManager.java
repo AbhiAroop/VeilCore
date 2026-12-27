@@ -1,519 +1,398 @@
 package com.server.islands.managers;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayDeque;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Supplier;
 
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.WorldBorder;
-import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 import com.infernalsuite.asp.api.AdvancedSlimePaperAPI;
+import com.infernalsuite.asp.api.exceptions.UnknownWorldException;
 import com.infernalsuite.asp.api.loaders.SlimeLoader;
 import com.infernalsuite.asp.api.world.SlimeWorld;
-import com.infernalsuite.asp.api.world.SlimeWorldInstance;
 import com.infernalsuite.asp.api.world.properties.SlimePropertyMap;
 import com.server.islands.data.IslandType;
 import com.server.islands.data.PlayerIsland;
+import com.server.islands.terrain.IslandTemplate;
 
-/**
- * Manages island world generation, loading, and unloading using SlimeWorldManager.
- * Uses SlimeWorld format for optimized storage and performance.
- */
+/** Coordinates SlimeWorld disk I/O and the server-thread world lifecycle. */
 public class IslandWorldManager {
-    
+    private static final int MAX_PENDING_WORLDS = 64;
+    private static final int MAX_WORLD_READS = 4;
+
     private final JavaPlugin plugin;
-    private final AdvancedSlimePaperAPI slimeAPI;
+    private final AdvancedSlimePaperAPI slimeAPI = AdvancedSlimePaperAPI.instance();
     private final SlimeLoader loader;
-    
+    private final ExecutorService disk = Executors.newFixedThreadPool(2, task -> {
+        Thread thread = new Thread(task, "VeilCore island files");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final Map<IslandType, CompletableFuture<byte[]>> templates = new EnumMap<>(IslandType.class);
+    private final Map<String, CompletableFuture<World>> loading = new HashMap<>();
+    private final Map<String, PendingSave> retiring = new HashMap<>();
+    private final Queue<WorldTask<?>> worldTasks = new ArrayDeque<>();
+    private final Queue<Runnable> waitingReads = new ArrayDeque<>();
+    private int activeReads;
+    private final BukkitTask worldTaskTimer;
+    private boolean closed;
+
+    private record WorldTask<T>(Supplier<T> action, CompletableFuture<T> result) {
+        void run() {
+            try {
+                result.complete(action.get());
+            } catch (Throwable error) {
+                result.completeExceptionally(error);
+            }
+        }
+    }
+
+    // Each loaded instance has its own loader so a queued autosave cannot overwrite
+    // the final snapshot after the island retires.
+    private final class LoadedWorldLoader implements SlimeLoader {
+        private volatile boolean retired;
+
+        @Override
+        public byte[] readWorld(String name) throws UnknownWorldException, IOException {
+            return loader.readWorld(name);
+        }
+
+        @Override
+        public boolean worldExists(String name) throws IOException {
+            return loader.worldExists(name);
+        }
+
+        @Override
+        public java.util.List<String> listWorlds() throws IOException {
+            return loader.listWorlds();
+        }
+
+        @Override
+        public synchronized void saveWorld(String name, byte[] data) throws IOException {
+            if (!retired) loader.saveWorld(name, data);
+        }
+
+        @Override
+        public void deleteWorld(String name) throws UnknownWorldException, IOException {
+            loader.deleteWorld(name);
+        }
+
+        synchronized void saveFinal(SlimeWorld snapshot) throws IOException {
+            loader.saveWorld(snapshot.getName(), slimeAPI.getSerializer().serializeWorld(snapshot));
+        }
+    }
+
+    private static final class PendingSave {
+        private final SlimeWorld snapshot;
+        private final LoadedWorldLoader session;
+        private CompletableFuture<Void> future;
+
+        PendingSave(SlimeWorld snapshot, LoadedWorldLoader session) {
+            this.snapshot = snapshot;
+            this.session = session;
+        }
+    }
+
     public IslandWorldManager(JavaPlugin plugin) {
         this.plugin = plugin;
-        // Get AdvancedSlimePaper API instance
-        this.slimeAPI = AdvancedSlimePaperAPI.instance();
-        // Create file-based SlimeLoader
-        File slimeWorldsFolder = new File(plugin.getDataFolder(), "slimeworlds");
-        if (!slimeWorldsFolder.exists()) {
-            slimeWorldsFolder.mkdirs();
-        }
-        this.loader = new com.infernalsuite.asp.api.loaders.SlimeLoader() {
+        Path folder = plugin.getDataFolder().toPath().resolve("slimeworlds");
+        this.loader = new SlimeLoader() {
+            private Path file(String name) {
+                Path path = folder.resolve(name + ".slime").normalize();
+                if (!folder.equals(path.getParent())) throw new IllegalArgumentException("Invalid island world name");
+                return path;
+            }
+
             @Override
-            public byte[] readWorld(String worldName) throws com.infernalsuite.asp.api.exceptions.UnknownWorldException, IOException {
-                File worldFile = new File(slimeWorldsFolder, worldName + ".slime");
-                if (!worldFile.exists()) {
-                    throw new com.infernalsuite.asp.api.exceptions.UnknownWorldException(worldName);
+            public byte[] readWorld(String name) throws UnknownWorldException, IOException {
+                try {
+                    return Files.readAllBytes(file(name));
+                } catch (java.nio.file.NoSuchFileException e) {
+                    throw new UnknownWorldException(name);
                 }
-                return java.nio.file.Files.readAllBytes(worldFile.toPath());
             }
-            
+
             @Override
-            public boolean worldExists(String worldName) throws IOException {
-                return new File(slimeWorldsFolder, worldName + ".slime").exists();
+            public boolean worldExists(String name) {
+                return Files.isRegularFile(file(name));
             }
-            
+
             @Override
             public java.util.List<String> listWorlds() throws IOException {
-                File[] files = slimeWorldsFolder.listFiles((dir, name) -> name.endsWith(".slime"));
-                if (files == null) return java.util.Collections.emptyList();
-                return java.util.Arrays.stream(files)
-                    .map(f -> f.getName().replace(".slime", ""))
-                    .collect(java.util.stream.Collectors.toList());
-            }
-            
-            @Override
-            public void saveWorld(String worldName, byte[] data) throws IOException {
-                File worldFile = new File(slimeWorldsFolder, worldName + ".slime");
-                java.nio.file.Files.write(worldFile.toPath(), data);
-            }
-            
-            @Override
-            public void deleteWorld(String worldName) throws com.infernalsuite.asp.api.exceptions.UnknownWorldException, IOException {
-                File worldFile = new File(slimeWorldsFolder, worldName + ".slime");
-                if (!worldFile.exists()) {
-                    throw new com.infernalsuite.asp.api.exceptions.UnknownWorldException(worldName);
+                if (!Files.exists(folder)) return java.util.List.of();
+                try (var files = Files.list(folder)) {
+                    return files.filter(Files::isRegularFile).map(path -> path.getFileName().toString())
+                            .filter(name -> name.endsWith(".slime"))
+                            .map(name -> name.substring(0, name.length() - 6)).toList();
                 }
-                if (!worldFile.delete()) {
-                    throw new IOException("Failed to delete world file: " + worldName);
+            }
+
+            @Override
+            public void saveWorld(String name, byte[] data) throws IOException {
+                Files.createDirectories(folder);
+                Path temporary = Files.createTempFile(folder, name + "-", ".tmp");
+                try {
+                    Files.write(temporary, data);
+                    Files.move(temporary, file(name), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } finally {
+                    Files.deleteIfExists(temporary);
                 }
+            }
+
+            @Override
+            public void deleteWorld(String name) throws IOException {
+                Files.deleteIfExists(file(name));
             }
         };
-        
-        plugin.getLogger().info("IslandWorldManager initialized with AdvancedSlimePaper");
+        // Queue entries are completed on the server thread. Do at most one lifecycle operation per tick.
+        worldTaskTimer = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            WorldTask<?> task;
+            synchronized (this) {
+                task = worldTasks.poll();
+            }
+            if (task != null) task.run();
+        }, 1L, 1L);
     }
-    
-    /**
-     * Generates a new island world using AdvancedSlimePaper.
-     */
+
+    private synchronized <T> CompletableFuture<T> onWorldTick(Supplier<T> action) {
+        if (closed || worldTasks.size() >= MAX_PENDING_WORLDS) {
+            return CompletableFuture.failedFuture(new RejectedExecutionException("Island world queue is unavailable"));
+        }
+        CompletableFuture<T> future = new CompletableFuture<>();
+        worldTasks.add(new WorldTask<>(action, future));
+        return future;
+    }
+
+    @FunctionalInterface
+    private interface DiskAction<T> {
+        T run() throws Exception;
+    }
+
+    private synchronized <T> CompletableFuture<T> onDisk(DiskAction<T> action) {
+        if (closed) return CompletableFuture.failedFuture(new IllegalStateException("Island manager is closed"));
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return action.run();
+            } catch (Exception error) {
+                throw new CompletionException(error);
+            }
+        }, disk);
+    }
+
+    // The Slime format stores no world name. Encode once per type and reuse the compressed
+    // bytes. No temporary Bukkit worlds, per-purchase terrain passes or stale template files.
+    private synchronized CompletableFuture<byte[]> template(IslandType type) {
+        var existing = templates.get(type);
+        if (existing != null) return existing;
+        var result = onDisk(() -> IslandTemplate.encode(slimeAPI, type));
+        templates.put(type, result);
+        result.whenComplete((bytes, failure) -> {
+            if (failure != null) {
+                synchronized (this) {
+                    templates.remove(type, result);
+                }
+            }
+        });
+        return result;
+    }
+
+    /** Prepare a durable copy. The world is opened on the first visit. */
+    public CompletableFuture<Void> prepareNewIsland(PlayerIsland island) {
+        return template(island.getIslandType()).thenCompose(bytes -> onDisk(() -> {
+            String name = island.getWorldName();
+            if (loader.worldExists(name)) throw new java.nio.file.FileAlreadyExistsException(name);
+            loader.saveWorld(name, bytes);
+            return null;
+        }));
+    }
+
     public CompletableFuture<World> generateIslandWorld(PlayerIsland island) {
-        return CompletableFuture.supplyAsync(() -> {
-            String worldName = island.getWorldName();
-            
-            // Check if world already loaded
-            World existingWorld = Bukkit.getWorld(worldName);
-            if (existingWorld != null) {
-                plugin.getLogger().warning("Island world already loaded: " + worldName);
-                return existingWorld;
-            }
-            
-            try {
-                // Get or create the template for this island type
-                String templateName = "island_template_" + island.getIslandType().name().toLowerCase();
-                SlimeWorld templateWorld = getOrCreateTemplate(island.getIslandType(), templateName);
-                
-                if (templateWorld == null) {
-                    plugin.getLogger().severe("Failed to get/create template for " + island.getIslandType());
-                    return null;
-                }
-                
-                // Clone the template to create the new island world
-                SlimeWorld slimeWorld = templateWorld.clone(worldName, loader);
-                
-                // Generate and load world on main thread
-                CompletableFuture<World> worldFuture = new CompletableFuture<>();
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    try {
-                        // Load the SlimeWorld
-                        SlimeWorldInstance instance = slimeAPI.loadWorld(slimeWorld, true);
-                        World world = instance.getBukkitWorld();
-                        
-                        if (world != null) {
-                            // Set world border
-                            setWorldBorder(world, island.getCurrentSize());
-                            
-                            plugin.getLogger().info("Generated island world with SlimeWorld: " + worldName);
-                            worldFuture.complete(world);
-                        } else {
-                            worldFuture.completeExceptionally(new IllegalStateException("Failed to get Bukkit world"));
-                        }
-                    } catch (Exception e) {
-                        plugin.getLogger().severe("Failed to load SlimeWorld: " + e.getMessage());
-                        e.printStackTrace();
-                        worldFuture.completeExceptionally(e);
-                    }
-                });
-                
-                return worldFuture.join();
-                
-            } catch (Exception e) {
-                plugin.getLogger().severe("Failed to create SlimeWorld: " + e.getMessage());
-                e.printStackTrace();
-                return null;
-            }
-        });
+        return loadWorld(island);
     }
-    
-    /**
-     * Gets or creates a template SlimeWorld for the given island type.
-     * Templates are created once and cloned for each new island.
-     */
-    private SlimeWorld getOrCreateTemplate(com.server.islands.data.IslandType type, String templateName) {
-        try {
-            // Check if template already exists
-            if (loader.worldExists(templateName)) {
-                plugin.getLogger().info("[Island] Loading existing template: " + templateName);
-                return slimeAPI.readWorld(loader, templateName, false, new SlimePropertyMap());
+
+    public synchronized CompletableFuture<World> loadWorld(PlayerIsland island) {
+        String name = island.getWorldName();
+        if (closed) return CompletableFuture.failedFuture(new IllegalStateException("Island manager is closed"));
+        if (Bukkit.isPrimaryThread()) {
+            World world = Bukkit.getWorld(name);
+            if (world != null) return CompletableFuture.completedFuture(world);
+        }
+        CompletableFuture<World> existing = loading.get(name);
+        if (existing != null) return existing.copy();
+        if (loading.size() >= MAX_PENDING_WORLDS) {
+            return CompletableFuture.failedFuture(new RejectedExecutionException("Island world queue is full"));
+        }
+
+        CompletableFuture<World> result = new CompletableFuture<>();
+        loading.put(name, result);
+        waitingReads.add(() -> readAndRegister(island).whenComplete((world, error) -> {
+            synchronized (this) {
+                loading.remove(name, result);
+                activeReads--;
+                startWaitingReads();
             }
-            
-            plugin.getLogger().info("[Island] Creating new template: " + templateName);
-            
-            // Create empty template world
-            SlimePropertyMap properties = new SlimePropertyMap();
-            SlimeWorld templateWorld = slimeAPI.createEmptyWorld(templateName, false, properties, loader);
-            
-            // Load it temporarily to add structures
-            CompletableFuture<Boolean> generationFuture = new CompletableFuture<>();
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                try {
-                    SlimeWorldInstance instance = slimeAPI.loadWorld(templateWorld, false);
-                    World world = instance.getBukkitWorld();
-                    
-                    if (world != null) {
-                        plugin.getLogger().info("[Island] Generating template structures for: " + type);
-                        
-                        // Generate structures
-                        generateIslandStructure(world, type);
-                        
-                        // Set spawn location
-                        org.bukkit.Location spawnLoc = new org.bukkit.Location(world, 0.5, 101, 0.5);
-                        world.setSpawnLocation(spawnLoc);
-                        
-                        // Save and unload
-                        world.save();
-                        Bukkit.unloadWorld(world, true);
-                        
-                        plugin.getLogger().info("[Island] Template created and saved: " + templateName);
-                        generationFuture.complete(true);
-                    } else {
-                        generationFuture.complete(false);
-                    }
-                } catch (Exception e) {
-                    plugin.getLogger().severe("Failed to generate template: " + e.getMessage());
-                    e.printStackTrace();
-                    generationFuture.complete(false);
-                }
-            });
-            
-            // Wait for generation to complete
-            if (generationFuture.join()) {
-                // Reload the saved template
-                return slimeAPI.readWorld(loader, templateName, false, new SlimePropertyMap());
-            }
-            
-            return null;
-            
-        } catch (Exception e) {
-            plugin.getLogger().severe("Failed to get/create template: " + e.getMessage());
-            e.printStackTrace();
-            return null;
+            if (error == null) result.complete(world);
+            else result.completeExceptionally(error);
+        }));
+        startWaitingReads();
+        return result.copy();
+    }
+
+    // Limit decoded worlds waiting for their server-thread slot, as well as disk workers.
+    private void startWaitingReads() {
+        while (!closed && activeReads < MAX_WORLD_READS && !waitingReads.isEmpty()) {
+            activeReads++;
+            waitingReads.remove().run();
         }
     }
-    
-    /**
-     * Loads an existing island world using AdvancedSlimePaper.
-     */
-    public CompletableFuture<World> loadWorld(PlayerIsland island) {
-        return CompletableFuture.supplyAsync(() -> {
-            String worldName = island.getWorldName();
-            
-            // Check if already loaded
-            World existingWorld = Bukkit.getWorld(worldName);
-            if (existingWorld != null) {
-                return existingWorld;
+
+    private CompletableFuture<World> readAndRegister(PlayerIsland island) {
+        String name = island.getWorldName();
+        return finishSaving(name).thenCompose(ignored -> onDisk(() -> loader.worldExists(name)
+                ? readForLoad(name) : null))
+                .thenCompose(saved -> {
+                    if (saved != null) return CompletableFuture.completedFuture(saved);
+                    // Some legacy records were written before their world was created.
+                    return prepareNewIsland(island).thenCompose(ignored -> onDisk(() -> readForLoad(name)));
+                }).thenCompose(world -> onWorldTick(() -> {
+                    World registered = Bukkit.getWorld(name);
+                    if (registered != null) return registered;
+                    registered = slimeAPI.loadWorld(world, true).getBukkitWorld();
+                    setWorldBorder(registered, island.getCurrentSize());
+                    return registered;
+                }));
+    }
+
+    private SlimeWorld readForLoad(String name) throws Exception {
+        return slimeAPI.readWorld(new LoadedWorldLoader(), name, false, new SlimePropertyMap());
+    }
+
+    public CompletableFuture<Boolean> unloadWorld(String name) {
+        return unloadWorld(name, () -> true);
+    }
+
+    CompletableFuture<Boolean> unloadWorld(String name, java.util.function.BooleanSupplier canUnload) {
+        return onWorldTick(() -> {
+            synchronized (this) {
+                if (loading.containsKey(name)) return false;
             }
-            
+            if (!canUnload.getAsBoolean()) return false;
+            World world = Bukkit.getWorld(name);
+            if (world == null) return true;
+            if (!world.getPlayers().isEmpty()) return false;
+            var instance = slimeAPI.getLoadedWorld(name);
+            if (instance == null || instance.getBukkitWorld() != world) return false;
+            if (!(instance.getLoader() instanceof LoadedWorldLoader session)) {
+                // Existing worlds from other loaders still use their normal save mechanism.
+                try {
+                    slimeAPI.saveWorld(instance);
+                    return Bukkit.unloadWorld(world, false);
+                } catch (IOException e) {
+                    throw new CompletionException(e);
+                }
+            }
+
+            SlimeWorld snapshot = instance.getSerializableCopy();
+            session.retired = true;
             try {
-                // Check if SlimeWorld exists
-                if (!loader.worldExists(worldName)) {
-                    plugin.getLogger().warning("SlimeWorld not found: " + worldName + " - Generating new world");
-                    return generateIslandWorld(island).join();
+                if (!Bukkit.unloadWorld(world, false)) return false;
+                synchronized (this) {
+                    retiring.put(name, new PendingSave(snapshot, session));
                 }
-                
-                // Read the SlimeWorld data (throws exceptions that need to be handled)
-                SlimeWorld slimeWorld;
-                try {
-                    slimeWorld = slimeAPI.readWorld(loader, worldName, false, new SlimePropertyMap());
-                } catch (com.infernalsuite.asp.api.exceptions.UnknownWorldException | 
-                         com.infernalsuite.asp.api.exceptions.CorruptedWorldException |
-                         com.infernalsuite.asp.api.exceptions.NewerFormatException e) {
-                    plugin.getLogger().severe("Failed to read SlimeWorld: " + e.getMessage());
-                    return null;
-                }
-                
-                // Load world on main thread
-                CompletableFuture<World> worldFuture = new CompletableFuture<>();
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    try {
-                        SlimeWorldInstance instance = slimeAPI.loadWorld(slimeWorld, true);
-                        World world = instance.getBukkitWorld();
-                        
-                        if (world != null) {
-                            // Ensure world border is correct
-                            setWorldBorder(world, island.getCurrentSize());
-                            plugin.getLogger().info("Loaded island world with SlimeWorld: " + worldName);
-                            worldFuture.complete(world);
-                        } else {
-                            worldFuture.completeExceptionally(new IllegalStateException("Failed to get Bukkit world"));
-                        }
-                    } catch (Exception e) {
-                        plugin.getLogger().severe("Failed to load SlimeWorld: " + e.getMessage());
-                        e.printStackTrace();
-                        worldFuture.completeExceptionally(e);
-                    }
-                });
-                
-                return worldFuture.join();
-                
-            } catch (IOException e) {
-                plugin.getLogger().severe("Failed to load SlimeWorld: " + e.getMessage());
-                e.printStackTrace();
-                return null;
+                return true;
+            } finally {
+                if (Bukkit.getWorld(name) == world) session.retired = false;
+            }
+        }).thenCompose(unloaded -> unloaded ? finishSaving(name).thenApply(ignored -> true)
+                : CompletableFuture.completedFuture(false));
+    }
+
+    synchronized boolean hasPendingSave(String name) {
+        return retiring.containsKey(name);
+    }
+
+    private synchronized CompletableFuture<Void> finishSaving(String name) {
+        PendingSave save = retiring.get(name);
+        if (save == null) return CompletableFuture.completedFuture(null);
+        if (save.future != null && !save.future.isCompletedExceptionally()) return save.future;
+        CompletableFuture<Void> future = onDisk(() -> {
+            save.session.saveFinal(save.snapshot);
+            return null;
+        });
+        save.future = future;
+        future.thenRun(() -> {
+            synchronized (this) {
+                retiring.remove(name, save);
             }
         });
+        // Keep failed snapshots for the next unload sweep or open request.
+        return future;
     }
-    
-    /**
-     * Unloads an island world and saves it to SlimeWorld format.
-     */
-    public CompletableFuture<Boolean> unloadWorld(String worldName) {
-        return CompletableFuture.supplyAsync(() -> {
-            World world = Bukkit.getWorld(worldName);
-            if (world == null) {
-                return true; // Already unloaded
-            }
-            
-            // Unload on main thread
-            CompletableFuture<Boolean> unloadFuture = new CompletableFuture<>();
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                try {
-                    // Unload the world (SlimeWorld auto-saves)
-                    boolean success = Bukkit.unloadWorld(world, true);
-                    plugin.getLogger().info("Unloaded island world: " + worldName);
-                    unloadFuture.complete(success);
-                } catch (Exception e) {
-                    plugin.getLogger().severe("Failed to unload island world: " + e.getMessage());
-                    e.printStackTrace();
-                    unloadFuture.complete(false);
-                }
-            });
-            
-            return unloadFuture.join();
+
+    CompletableFuture<Void> deleteWorld(String name) {
+        return onDisk(() -> {
+            loader.deleteWorld(name);
+            return null;
         });
     }
-    
-    /**
-     * Deletes an island world using AdvancedSlimePaper.
-     */
-    public void deleteWorld(String worldName) {
-        try {
-            plugin.getLogger().info("[Island] Deleting world: " + worldName);
-            
-            // First check if world is loaded
-            World world = Bukkit.getWorld(worldName);
-            if (world != null) {
-                // Kick all players from the world first (safety check) - must run on main thread
-                for (Player player : world.getPlayers()) {
-                    Bukkit.getScheduler().runTask(plugin, () -> {
-                        World mainWorld = Bukkit.getWorld("world");
-                        if (mainWorld == null) {
-                            mainWorld = Bukkit.getWorlds().get(0);
-                        }
-                        Location spawn = mainWorld.getSpawnLocation();
-                        
-                        // Get the world key properly - for overworld it's "minecraft:overworld"
-                        String worldKey = mainWorld.key().asString();
-                        String command = String.format("execute in %s run tp %s %.2f %.2f %.2f",
-                            worldKey,
-                            player.getName(),
-                            spawn.getX(),
-                            spawn.getY(),
-                            spawn.getZ()
-                        );
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
-                    });
-                }
-                
-                // Wait a tick for teleports to complete, then unload
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    unloadWorld(worldName);
-                }, 2L);
-                
-                // Wait for unload to complete before deleting file
-                Thread.sleep(100);
-            }
-            
-            // Delete SlimeWorld file
-            if (loader.worldExists(worldName)) {
-                loader.deleteWorld(worldName);
-                plugin.getLogger().info("[Island] Successfully deleted SlimeWorld file: " + worldName);
-            } else {
-                plugin.getLogger().warning("[Island] SlimeWorld file not found for deletion: " + worldName);
-            }
-        } catch (Exception e) {
-            plugin.getLogger().severe("[Island] Failed to delete island world " + worldName + ": " + e.getMessage());
-            e.printStackTrace();
+
+    CompletableFuture<Void> shutdown() {
+        Queue<WorldTask<?>> pending;
+        synchronized (this) {
+            for (String name : java.util.List.copyOf(retiring.keySet())) finishSaving(name);
+            closed = true;
+            waitingReads.clear();
+            loading.values().forEach(result -> result.completeExceptionally(new IllegalStateException("Island manager is closed")));
+            loading.clear();
+            pending = new ArrayDeque<>(worldTasks);
+            worldTasks.clear();
+            disk.shutdown();
         }
+        worldTaskTimer.cancel();
+        pending.forEach(task -> task.result().completeExceptionally(new IllegalStateException("Island manager is closed")));
+        return CompletableFuture.runAsync(() -> {
+            try {
+                if (!disk.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Island file operations did not finish in time");
+                }
+                synchronized (this) {
+                    if (!retiring.isEmpty()) throw new IllegalStateException("Unsaved islands: " + retiring.keySet());
+                }
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new CompletionException(error);
+            }
+        });
     }
-    
-    /**
-     * Sets the world border for an island.
-     */
+
     public void setWorldBorder(World world, int size) {
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            WorldBorder border = world.getWorldBorder();
-            border.setCenter(0, 0);
-            border.setSize(size);
-            border.setWarningDistance(5);
-        });
+        var border = world.getWorldBorder();
+        // Odd sizes center on block (0,0). Even sizes span [-size/2, size/2).
+        double center = (size % 2) * .5;
+        border.setCenter(center, center);
+        border.setSize(size);
+        border.setWarningDistance(5);
     }
-    
-    /**
-     * Updates the world border size (used when upgrading).
-     */
+
     public void updateWorldBorder(PlayerIsland island, int newSize) {
-        World world = Bukkit.getWorld(island.getWorldName());
-        if (world != null) {
-            setWorldBorder(world, newSize);
-        }
-    }
-    
-    /**
-     * Generates the initial island structure based on type.
-     */
-    private void generateIslandStructure(World world, IslandType type) {
-        Location center = new Location(world, 0, 100, 0);
-        plugin.getLogger().info("[Island] Generating " + type + " structure at " + center);
-        
-        switch (type) {
-            case SKY:
-                generateSkyIsland(world, center);
-                break;
-            case OCEAN:
-                generateOceanIsland(world, center);
-                break;
-            case FOREST:
-                generateForestIsland(world, center);
-                break;
-        }
-        
-        plugin.getLogger().info("[Island] Structure generation complete for " + type);
-    }
-    
-    /**
-     * Generates a floating sky island.
-     */
-    private void generateSkyIsland(World world, Location center) {
-        plugin.getLogger().info("[Island] Starting SKY island generation at " + center);
-        
-        // Force load and generate the chunk first
-        int chunkX = center.getBlockX() >> 4;
-        int chunkZ = center.getBlockZ() >> 4;
-        plugin.getLogger().info("[Island] Loading chunk " + chunkX + ", " + chunkZ);
-        world.loadChunk(chunkX, chunkZ, true);
-        
-        int blocksPlaced = 0;
-        
-        // Generate a small grass platform
-        for (int x = -5; x <= 5; x++) {
-            for (int z = -5; z <= 5; z++) {
-                Location loc = center.clone().add(x, -1, z);
-                world.getBlockAt(loc).setType(org.bukkit.Material.GRASS_BLOCK, true);
-                blocksPlaced++;
-                
-                // Add dirt layers
-                for (int y = -2; y >= -4; y--) {
-                    world.getBlockAt(loc.clone().add(0, y, 0)).setType(org.bukkit.Material.DIRT, true);
-                    blocksPlaced++;
-                }
-            }
-        }
-        
-        plugin.getLogger().info("[Island] Placed " + blocksPlaced + " platform blocks");
-        
-        // Add a tree (offset from spawn so player doesn't spawn inside it)
-        Location treeBase = center.clone().add(-3, 0, -3);
-        world.getBlockAt(treeBase).setType(org.bukkit.Material.OAK_LOG, true);
-        world.getBlockAt(treeBase.clone().add(0, 1, 0)).setType(org.bukkit.Material.OAK_LOG, true);
-        world.getBlockAt(treeBase.clone().add(0, 2, 0)).setType(org.bukkit.Material.OAK_LOG, true);
-        
-        // Add chest with starter items (also away from spawn)
-        Location chestLoc = center.clone().add(3, 0, 0);
-        world.getBlockAt(chestLoc).setType(org.bukkit.Material.CHEST, true);
-        
-        plugin.getLogger().info("[Island] SKY island generation complete, total blocks: " + (blocksPlaced + 4));
-        
-        // Verify blocks were placed
-        org.bukkit.block.Block testBlock = world.getBlockAt(center.clone().add(0, -1, 0));
-        plugin.getLogger().info("[Island] Verification: Block at spawn platform is " + testBlock.getType());
-    }
-    
-    /**
-     * Generates an ocean island.
-     */
-    private void generateOceanIsland(World world, Location center) {
-        // Generate a sand island
-        for (int x = -7; x <= 7; x++) {
-            for (int z = -7; z <= 7; z++) {
-                double distance = Math.sqrt(x * x + z * z);
-                if (distance <= 7) {
-                    Location loc = center.clone().add(x, -1, z);
-                    world.getBlockAt(loc).setType(org.bukkit.Material.SAND);
-                    
-                    // Add sandstone layers
-                    for (int y = -2; y >= -4; y--) {
-                        world.getBlockAt(loc.clone().add(0, y, 0)).setType(org.bukkit.Material.SANDSTONE);
-                    }
-                }
-            }
-        }
-        
-        // Fill surrounding with water
-        for (int x = -12; x <= 12; x++) {
-            for (int z = -12; z <= 12; z++) {
-                double distance = Math.sqrt(x * x + z * z);
-                if (distance > 7 && distance <= 12) {
-                    for (int y = 0; y >= -3; y--) {
-                        Location loc = center.clone().add(x, y, z);
-                        if (world.getBlockAt(loc).isEmpty()) {
-                            world.getBlockAt(loc).setType(org.bukkit.Material.WATER);
-                        }
-                    }
-                }
-            }
-        }
-        
-        // Add chest (away from spawn point)
-        Location chestLoc = center.clone().add(5, 0, 0);
-        world.getBlockAt(chestLoc).setType(org.bukkit.Material.CHEST);
-    }
-    
-    /**
-     * Generates a forest island.
-     */
-    private void generateForestIsland(World world, Location center) {
-        // Generate a grass platform with trees
-        for (int x = -8; x <= 8; x++) {
-            for (int z = -8; z <= 8; z++) {
-                Location loc = center.clone().add(x, -1, z);
-                world.getBlockAt(loc).setType(org.bukkit.Material.GRASS_BLOCK);
-                
-                // Add dirt layers
-                for (int y = -2; y >= -4; y--) {
-                    world.getBlockAt(loc.clone().add(0, y, 0)).setType(org.bukkit.Material.DIRT);
-                }
-                
-                // Add random trees
-                if (Math.random() < 0.1 && Math.abs(x) > 2 && Math.abs(z) > 2) {
-                    Location treeLoc = loc.clone().add(0, 1, 0);
-                    world.getBlockAt(treeLoc).setType(org.bukkit.Material.OAK_LOG);
-                    world.getBlockAt(treeLoc.clone().add(0, 1, 0)).setType(org.bukkit.Material.OAK_LOG);
-                }
-            }
-        }
-        
-        // Add chest (away from spawn point)
-        Location chestLoc = center.clone().add(5, 0, 0);
-        world.getBlockAt(chestLoc).setType(org.bukkit.Material.CHEST);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            World world = Bukkit.getWorld(island.getWorldName());
+            if (world != null) setWorldBorder(world, newSize);
+        });
     }
 }

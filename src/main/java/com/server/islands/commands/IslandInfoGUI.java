@@ -261,7 +261,7 @@ public class IslandInfoGUI {
         lore.add(Component.empty());
         lore.add(Component.text("Island Size: ", NamedTextColor.GRAY)
             .append(Component.text(island.getCurrentSize() + "x" + island.getCurrentSize(), NamedTextColor.WHITE))
-            .append(Component.text(" (Lv " + island.getSizeLevel() + "/7)", NamedTextColor.DARK_GRAY)));
+            .append(Component.text(" (Lv " + island.getSizeLevel() + "/" + island.getMaxSizeLevel() + ")", NamedTextColor.DARK_GRAY)));
         lore.add(Component.text("Player Limit: ", NamedTextColor.GRAY)
             .append(Component.text(island.getCurrentPlayerLimit() + " players", NamedTextColor.WHITE))
             .append(Component.text(" (Lv " + island.getPlayerLimitLevel() + "/5)", NamedTextColor.DARK_GRAY)));

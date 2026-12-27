@@ -14,6 +14,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageModifier;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTargetEvent.TargetReason;
 import org.bukkit.inventory.ItemStack;
@@ -338,7 +339,7 @@ public class CombatListener implements Listener {
      * DamageTaken = IncomingPhysicalDamage × (100 / (100 + Armor))
      * DamageTaken = IncomingMagicDamage × (100 / (100 + MagicResist))
      */
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDamaged(EntityDamageEvent event) {
         // Only handle damage to players
         if (!(event.getEntity() instanceof Player)) return;
@@ -388,6 +389,7 @@ public class CombatListener implements Listener {
         
         // Set the reduced damage
         event.setDamage(reducedDamage);
+        if (armor > 0) removeDuplicateArmorReduction(event, player);
         
         // Display the damage reduction if it's significant
         if ((originalDamage - reducedDamage) > 2.0 && 
@@ -404,6 +406,31 @@ public class CombatListener implements Listener {
         }
     }
     
+    // Paper calculates vanilla armor before resistance, enchantment protection and absorption.
+    // VeilCore has already reduced this hit, so keep the later percentages and absorption pool
+    // but remove the second reduction from the mirrored armor attribute.
+    @SuppressWarnings("deprecation")
+    private static void removeDuplicateArmorReduction(EntityDamageEvent event, Player player) {
+        if (!event.isApplicable(DamageModifier.ARMOR)) return;
+        double armor = event.getDamage(DamageModifier.ARMOR);
+        if (armor >= 0) return;
+
+        double resistance = event.getDamage(DamageModifier.RESISTANCE);
+        double protection = event.getDamage(DamageModifier.MAGIC);
+        double absorbed = event.getDamage(DamageModifier.ABSORPTION);
+        double afterArmor = event.getFinalDamage() - resistance - protection - absorbed;
+        event.setDamage(DamageModifier.ARMOR, 0);
+        if (afterArmor <= 0) return;
+
+        double ratio = (afterArmor - armor) / afterArmor;
+        if (resistance < 0) event.setDamage(DamageModifier.RESISTANCE, resistance * ratio);
+        if (protection < 0) event.setDamage(DamageModifier.MAGIC, protection * ratio);
+        if (absorbed < 0) {
+            double remaining = Math.max(0, event.getFinalDamage() - absorbed);
+            event.setDamage(DamageModifier.ABSORPTION, -Math.min(player.getAbsorptionAmount(), remaining));
+        }
+    }
+
     /**
      * Determines if the damage is magical based on the damage cause
      * Also checks for enchantment element metadata to determine damage type

@@ -11,6 +11,10 @@ import org.bukkit.entity.Player;
  */
 public class PlayerIsland {
     
+    public static final int START_SIZE = 25;
+    public static final int MAX_SIZE = 500;
+    private static final int MAX_SIZE_LEVEL = 1 + (MAX_SIZE - START_SIZE) / 2;
+
     // Core identifiers
     private final UUID islandId;
     private UUID ownerUuid;  // Mutable to allow ownership transfer
@@ -72,12 +76,12 @@ public class PlayerIsland {
         this.redstoneLimitLevel = 1;
         this.cropGrowthLevel = 1;
         this.weatherControl = false;
-        this.currentBiome = getDefaultBiome();
+        this.currentBiome = islandType.getBiome();
         this.pvpEnabled = false; // PVP disabled by default
         this.visitorsEnabled = true; // Visitors allowed by default
         this.statistics = new IslandStatistics(islandId);
         
-        // Default spawn (one block above platform at y=99)
+        // Default spawn on the clear center block at y=100
         this.spawnX = 0.5; // Center of block
         this.spawnY = 101;
         this.spawnZ = 0.5; // Center of block
@@ -122,33 +126,23 @@ public class PlayerIsland {
     
     // ==================== Size Methods ====================
     
-    /**
-     * Gets the current island size (always calculated from level).
-     * Each level adds 2 blocks (1 in each direction).
-     * Starting size: 25x25 (level 1)
-     * Max size: 500x500 (level 238)
-     */
+    // The last upgrade goes from 497 to 500, keeping all existing levels and costs.
+    private static int sizeAtLevel(int level) {
+        return level >= MAX_SIZE_LEVEL ? MAX_SIZE : START_SIZE + (level - 1) * 2;
+    }
+
     public int getCurrentSize() {
-        // Base size is 25, each level adds 2 blocks
-        return 25 + ((sizeLevel - 1) * 2);
+        return sizeAtLevel(sizeLevel);
     }
-    
-    /**
-     * Gets the maximum size level allowed (500x500).
-     */
+
     public int getMaxSizeLevel() {
-        // (500 - 25) / 2 + 1 = 238 levels to reach 500x500
-        return 238;
+        return MAX_SIZE_LEVEL;
     }
-    
-    /**
-     * Gets the next size upgrade level size.
-     */
+
     public int getNextSize() {
-        if (sizeLevel >= getMaxSizeLevel()) return getCurrentSize();
-        return getCurrentSize() + 2;
+        return sizeAtLevel(sizeLevel + 1);
     }
-    
+
     /**
      * Gets the cost for the next size upgrade (1000 units per upgrade).
      */
@@ -253,18 +247,6 @@ public class PlayerIsland {
     }
     
     // ==================== Utility Methods ====================
-    
-    /**
-     * Gets the default biome for the island type.
-     */
-    private String getDefaultBiome() {
-        switch (islandType) {
-            case SKY: return "PLAINS";
-            case OCEAN: return "BEACH";
-            case FOREST: return "FOREST";
-            default: return "PLAINS";
-        }
-    }
     
     /**
      * Gets the spawn location as a Bukkit Location.

@@ -23,6 +23,7 @@ public class ItemStatData {
     private static final String MANA = NBT_PREFIX + "Mana";
     private static final String COOLDOWN_REDUCTION = NBT_PREFIX + "CooldownReduction";
     private static final String HEALTH_REGEN = NBT_PREFIX + "HealthRegen";
+    private static final String MOVEMENT_SPEED = NBT_PREFIX + "MovementSpeed";
     private static final String ATTACK_SPEED = NBT_PREFIX + "AttackSpeed";
     private static final String ATTACK_RANGE = NBT_PREFIX + "AttackRange";
     private static final String SIZE = NBT_PREFIX + "Size";
@@ -97,6 +98,11 @@ public class ItemStatData {
             return this;
         }
         
+        public Builder movementSpeed(double value) {
+            if (Double.isFinite(value) && value != 0) nbtItem.setDouble(MOVEMENT_SPEED, value);
+            return this;
+        }
+
         public Builder attackSpeed(double value) {
             if (value != 0) nbtItem.setDouble(ATTACK_SPEED, value);
             return this;
@@ -208,6 +214,7 @@ public class ItemStatData {
         public int mana = 0;
         public int cooldownReduction = 0;
         public double healthRegen = 0;
+        public double movementSpeed = 0;
         public double attackSpeed = 0;
         public double attackRange = 0;
         public double size = 0;
@@ -237,6 +244,7 @@ public class ItemStatData {
             mana += other.mana;
             cooldownReduction += other.cooldownReduction;
             healthRegen += other.healthRegen;
+            movementSpeed += other.movementSpeed;
             attackSpeed += other.attackSpeed;
             attackRange += other.attackRange;
             size += other.size;
@@ -286,6 +294,7 @@ public class ItemStatData {
         
         // Read double stats
         if (nbtItem.hasKey(HEALTH_REGEN)) stats.healthRegen = finite(nbtItem.getDouble(HEALTH_REGEN));
+        if (nbtItem.hasKey(MOVEMENT_SPEED)) stats.movementSpeed = finite(nbtItem.getDouble(MOVEMENT_SPEED));
         if (nbtItem.hasKey(ATTACK_SPEED)) stats.attackSpeed = finite(nbtItem.getDouble(ATTACK_SPEED));
         if (nbtItem.hasKey(ATTACK_RANGE)) stats.attackRange = finite(nbtItem.getDouble(ATTACK_RANGE));
         if (nbtItem.hasKey(SIZE)) stats.size = finite(nbtItem.getDouble(SIZE));

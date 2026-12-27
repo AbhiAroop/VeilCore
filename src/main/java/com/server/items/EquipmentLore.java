@@ -62,7 +62,7 @@ public final class EquipmentLore {
         if (name.endsWith("_CHESTPLATE")) return "Chest Armor";
         if (name.endsWith("_LEGGINGS")) return "Leg Armor";
         if (name.endsWith("_BOOTS")) return "Foot Armor";
-        if (name.endsWith("_SWORD") || name.endsWith("_AXE") || type == Material.MACE) return "Melee";
+        if (name.endsWith("_SWORD") || name.endsWith("_SPEAR") || name.endsWith("_AXE") || type == Material.MACE) return "Melee";
         return switch (type) {
             case BOW, CROSSBOW -> "Ranged";
             case TRIDENT -> "Hybrid";
@@ -84,6 +84,7 @@ public final class EquipmentLore {
         stat(lines, "➶", "Ranged Damage", stats.rangedDamage, 0xFFAD72);
         stat(lines, "✦", "Magic Damage", stats.magicDamage, 0xB89CFF);
         stat(lines, "✎", "Mana", stats.mana, 0x7BD9FF);
+        stat(lines, "➤", "Movement Speed", stats.movementSpeed, 0x78E2CE);
         stat(lines, "⚡", "Attack Speed", stats.attackSpeed, 0xFFDD76);
         stat(lines, "↔", "Attack Range", stats.attackRange, 0xFFDD76);
         stat(lines, "↕", "Size", stats.size, 0xFFDD76);

@@ -76,6 +76,9 @@ public final class StatScanManager implements Listener {
         stopScanning(player);
         var profile = ProfileManager.getInstance().getActivePlayerProfile(player.getUniqueId());
         if (profile == null) return;
+        // Bukkit's walk-speed setting is twice the movement attribute. Repair a saved zero on
+        // profile activation only, leaving temporary slows and stuns during play untouched.
+        if (player.getWalkSpeed() == 0) player.setWalkSpeed((float) (2 * PlayerStats.BASE_MOVEMENT_SPEED));
         Session session = new Session(player, profile);
         sessions.put(player.getUniqueId(), session);
         refresh(session, true, true);

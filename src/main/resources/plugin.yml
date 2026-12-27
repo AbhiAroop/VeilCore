@@ -1,9 +1,9 @@
 name: VeilCore
 main: com.server.Main
 version: 1.0.0-SNAPSHOT
-api-version: '1.21'
+api-version: '26.3'
 description: VeilCore MMO plugin for Minecraft servers
-depend: [VeilCoreModels, VeilCoreNPC, ProtocolLib]
+depend: [VeilCoreModels, VeilCoreNPC]
 softdepend: [Geyser, SlimeWorldPlugin]
 commands:
   enchant:
@@ -139,6 +139,11 @@ commands:
     usage: /adminworldtp <create|tp|delete|list> <name>
     permission: veilcore.admin.worldtp
     aliases: [awtp, buildworld, adminworld]
+  pasteschem:
+    description: Load and paste a schematic at your location
+    usage: /pasteschem [name]
+    permission: veilcore.admin
+    aliases: [ps, pastecastle]
 
 permissions:
   veilcore.admin:

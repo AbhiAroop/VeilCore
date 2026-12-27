@@ -177,6 +177,10 @@ public class AdminStatsCommand implements TabExecutor {
             else if (statDef.type == Double.class) {
                 double value = Double.parseDouble(args[2]);
                 if (!Double.isFinite(value)) throw new NumberFormatException();
+                if (statName.equals("speed") && value < PlayerStats.BASE_MOVEMENT_SPEED) {
+                    sender.sendMessage(ChatColor.RED + "Movement speed must be at least " + PlayerStats.BASE_MOVEMENT_SPEED);
+                    return true;
+                }
                 setDefaultStatValue(stats, statName, value);
                 sender.sendMessage(ChatColor.GREEN + "Set " + target.getName() + "'s default " + 
                                   formatStatName(statName) + " to " + value);
@@ -302,8 +306,8 @@ public class AdminStatsCommand implements TabExecutor {
                           ChatColor.DARK_GRAY + " (Default: " + stats.getDefaultManaRegen() + "/s)");
         sender.sendMessage(ChatColor.GRAY + "Health Regen: " + ChatColor.WHITE + stats.getHealthRegen() + "/s" +
                           ChatColor.DARK_GRAY + " (Default: " + stats.getDefaultHealthRegen() + "/s)");
-        sender.sendMessage(ChatColor.GRAY + "Movement Speed: " + ChatColor.WHITE + stats.getSpeed() + "x" +
-                          ChatColor.DARK_GRAY + " (Default: " + stats.getDefaultSpeed() + "x)");
+        sender.sendMessage(ChatColor.GRAY + "Movement Speed: " + ChatColor.WHITE + stats.getSpeed() +
+                          ChatColor.DARK_GRAY + " (Default: " + stats.getDefaultSpeed() + ")");
         
         // Fortune Stats
         sender.sendMessage(ChatColor.YELLOW + "Fortune Stats:");

@@ -1,462 +1,290 @@
 package com.server.islands.managers;
 
-import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 import com.server.islands.data.IslandInvite;
 import com.server.islands.data.IslandMember;
+import com.server.islands.data.IslandMember.IslandRole;
 import com.server.islands.data.IslandStatistics;
 import com.server.islands.data.IslandType;
 import com.server.islands.data.PlayerIsland;
-import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 
-/**
- * Main manager for island operations.
- * Handles island creation, loading, unloading, and player interactions.
- */
+/** Looks up island data independently from opening and closing island worlds. */
 public class IslandManager {
-    
+    private static final int MAX_CREATIONS = 64;
+    private static final int MAX_TRAVEL_REQUESTS = 128;
+    private static final int MAX_PENDING_UNLOADS = 8;
+    private static final long IDLE_NANOS = TimeUnit.MINUTES.toNanos(5);
+
     private final JavaPlugin plugin;
     private final IslandWorldManager worldManager;
     private final IslandDataManager dataManager;
-    private final IslandCache cache;
-    
-    // Track which island each player is currently on
-    private final Map<UUID, UUID> playerLocations = new HashMap<>();
-    
+    private final IslandCache cache = new IslandCache();
+    private final IslandUpgradeManager upgradeManager;
+    private final BukkitTask idleTask;
+
+    // The server thread owns travel reservations and idle timers.
+    private final Set<UUID> creating = new HashSet<>();
+    private final Set<UUID> deleting = new HashSet<>();
+    private final Set<UUID> travelling = new HashSet<>();
+    private final Map<UUID, Integer> arrivals = new HashMap<>();
+    private final Map<UUID, Integer> entering = new HashMap<>();
+    private final Map<UUID, Long> emptySince = new HashMap<>();
+    private final Set<UUID> unloading = new HashSet<>();
+
     public IslandManager(JavaPlugin plugin) {
         this.plugin = plugin;
         this.worldManager = new IslandWorldManager(plugin);
         this.dataManager = new IslandDataManager(plugin);
-        this.cache = new IslandCache(this);
-        
-        // Start auto-unload task (check every minute)
-        startAutoUnloadTask();
+        this.upgradeManager = new IslandUpgradeManager(plugin, this);
+        this.idleTask = Bukkit.getScheduler().runTaskTimer(plugin, this::unloadIdleIslands, 40L, 40L);
     }
-    
-    /**
-     * Initializes the island system.
-     */
+
     public CompletableFuture<Void> initialize() {
         return dataManager.initialize();
     }
-    
-    /**
-     * Shuts down the island system.
-     */
+
     public CompletableFuture<Void> shutdown() {
+        idleTask.cancel();
         cache.clear();
-        return dataManager.shutdown();
+        return CompletableFuture.allOf(worldManager.shutdown(), dataManager.shutdown());
     }
-    
-    // ==================== Island Creation ====================
-    
-    /**
-     * Creates a new island for a player.
-     */
+
+    private <T> CompletableFuture<T> onMain(Supplier<T> action) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Runnable run = () -> {
+            try {
+                result.complete(action.get());
+            } catch (RuntimeException error) {
+                result.completeExceptionally(error);
+            }
+        };
+        try {
+            if (Bukkit.isPrimaryThread()) run.run();
+            else Bukkit.getScheduler().runTask(plugin, run);
+        } catch (RuntimeException error) {
+            result.completeExceptionally(error);
+        }
+        return result;
+    }
+
     public CompletableFuture<PlayerIsland> createIsland(Player player, IslandType type) {
-        return CompletableFuture.supplyAsync(() -> {
-            UUID playerUuid = player.getUniqueId();
-            
-            // Check if player already has an island
-            if (hasIsland(playerUuid)) {
-                return null;
+        UUID owner = player.getUniqueId();
+        return onMain(() -> {
+            var profile = ProfileManager.getInstance().getActivePlayerProfile(owner);
+            if (!player.isOnline() || profile == null || profile.getUnits() < type.getCost()
+                    || creating.size() >= MAX_CREATIONS || !creating.add(owner)) {
+                return CompletableFuture.<PlayerIsland>completedFuture(null);
             }
-            
-            // Check if player can afford it
-            PlayerProfile profile = ProfileManager.getInstance().getActivePlayerProfile(playerUuid);
-            if (profile == null || profile.getUnits() < type.getCost()) {
-                return null;
-            }
-            
-            // Deduct cost
-            profile.removeUnits(type.getCost());
-            
-            // Create island data
-            PlayerIsland island = new PlayerIsland(playerUuid, type);
-            
-            // Save to database
-            dataManager.saveIsland(island).join();
-            
-            // Add owner as member
-            IslandMember owner = new IslandMember(island.getIslandId(), playerUuid, IslandMember.IslandRole.OWNER);
-            dataManager.saveMember(owner).join();
-            
-            // Create statistics
-            IslandStatistics stats = new IslandStatistics(island.getIslandId());
-            dataManager.saveStatistics(stats).join();
-            
-            // Generate world
-            worldManager.generateIslandWorld(island).join();
-            
-            // Cache the island
-            cache.cacheIsland(island);
-            
-            return island;
-        });
+            return getIslandByOwner(owner).thenCompose(existing -> {
+                if (existing != null) return CompletableFuture.<PlayerIsland>completedFuture(null);
+                PlayerIsland island = new PlayerIsland(owner, type);
+                return worldManager.prepareNewIsland(island)
+                        .thenCompose(ignored -> onMain(() -> player.isOnline()
+                                && ProfileManager.getInstance().getActivePlayerProfile(owner) == profile
+                                && profile.removeUnits(type.getCost())))
+                        .thenCompose(paid -> {
+                            if (!paid) return CompletableFuture.completedFuture(false);
+                            return dataManager.createIsland(island).handle((created, failure) -> {
+                                if (Boolean.TRUE.equals(created)) return CompletableFuture.completedFuture(true);
+                                return onMain(() -> {
+                                    profile.addUnits(type.getCost());
+                                    if (failure != null) logFailure("create " + island.getWorldName(), failure);
+                                    return false;
+                                });
+                            }).thenCompose(result -> result);
+                        }).handle((created, failure) -> {
+                            if (Boolean.TRUE.equals(created)) return CompletableFuture.completedFuture(cache.cacheIsland(island));
+                            if (failure != null) logFailure("prepare " + island.getWorldName(), failure);
+                            return worldManager.deleteWorld(island.getWorldName()).handle((unused, cleanupError) -> {
+                                if (cleanupError != null) logFailure("clean up " + island.getWorldName(), cleanupError);
+                                return (PlayerIsland) null;
+                            });
+                        }).thenCompose(result -> result);
+            }).handle((island, failure) -> onMain(() -> {
+                creating.remove(owner);
+                if (failure != null) logFailure("create an island for " + owner, failure);
+                return island;
+            })).thenCompose(result -> result);
+        }).thenCompose(result -> result);
     }
-    
-    /**
-     * Deletes a player's island.
-     */
-    public CompletableFuture<Boolean> deleteIsland(UUID ownerUuid) {
-        CompletableFuture<Boolean> future = new CompletableFuture<>();
-        
-        CompletableFuture.supplyAsync(() -> {
-            PlayerIsland island = getIslandByOwner(ownerUuid).join();
-            if (island == null) {
-                future.complete(false);
-                return null;
+
+    public CompletableFuture<Boolean> deleteIsland(UUID owner) {
+        return getIslandByOwner(owner).thenCompose(island -> onMain(() -> {
+            if (island == null || !island.isOwner(owner)) return CompletableFuture.completedFuture(false);
+            UUID id = island.getIslandId();
+            if (arrivals.containsKey(id) || unloading.contains(id) || !deleting.add(id)) {
+                return CompletableFuture.completedFuture(false);
             }
-            
-            UUID islandId = island.getIslandId();
-            String worldName = island.getWorldName();
-            
-            // Kick all players from the island (runs on main thread)
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                kickAllPlayersSync(islandId);
-                
-                // Wait a bit for teleports to complete, then proceed with deletion
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    // Unload world
-                    worldManager.unloadWorld(worldName).thenAccept(unloaded -> {
-                        // Delete world files
-                        worldManager.deleteWorld(worldName);
-                        
-                        // Remove from cache
-                        cache.removeIsland(islandId);
-                        
-                        // Delete from database
-                        CompletableFuture.allOf(
-                            dataManager.deleteIsland(islandId),
-                            dataManager.deleteMembers(islandId),
-                            dataManager.deleteStatistics(islandId)
-                        ).thenRun(() -> {
-                            future.complete(true);
+            World world = Bukkit.getWorld(island.getWorldName());
+            World mainWorld = Bukkit.getWorlds().getFirst();
+            CompletableFuture<?>[] evictions = world == null ? new CompletableFuture<?>[0] :
+                    world.getPlayers().stream().map(player -> travel(player, mainWorld.getSpawnLocation()))
+                            .toArray(CompletableFuture<?>[]::new);
+            return CompletableFuture.allOf(evictions)
+                    .thenCompose(ignored -> worldManager.unloadWorld(island.getWorldName()))
+                    .thenCompose(unloaded -> {
+                        if (!unloaded) return CompletableFuture.completedFuture(false);
+                        return dataManager.deleteIsland(id, owner).thenCompose(removed -> {
+                            if (!removed) return CompletableFuture.completedFuture(false);
+                            cache.removeIsland(id);
+                            return worldManager.deleteWorld(island.getWorldName()).handle((unused, failure) -> {
+                                if (failure != null) logFailure("remove files for " + island.getWorldName(), failure);
+                                return true;
+                            });
                         });
-                    });
-                }, 5L); // Wait 5 ticks (250ms) for teleports to complete
-            });
-            
-            return null;
+                    }).handle((removed, failure) -> onMain(() -> {
+                        deleting.remove(id);
+                        emptySince.remove(id);
+                        if (failure != null) logFailure("delete " + island.getWorldName(), failure);
+                        return Boolean.TRUE.equals(removed);
+                    })).thenCompose(result -> result);
+        }).thenCompose(result -> result)).exceptionally(error -> {
+            logFailure("look up the island to delete", error);
+            return false;
         });
-        
-        return future;
     }
-    
-    // ==================== Island Loading ====================
-    
-    /**
-     * Loads an island by ID.
-     */
+
+    /** Loads island settings only. World I/O starts when a player travels to the island. */
     public CompletableFuture<PlayerIsland> loadIsland(UUID islandId) {
-        return CompletableFuture.supplyAsync(() -> {
-            // Check cache first
-            PlayerIsland cached = cache.getIsland(islandId);
-            if (cached != null) {
-                cached.updateLastAccessed();
-                return cached;
-            }
-            
-            // Load from database
-            PlayerIsland island = dataManager.loadIsland(islandId).join();
-            if (island == null) {
-                return null;
-            }
-            
-            // Load the world
-            worldManager.loadWorld(island).join();
-            
-            // Cache it
-            cache.cacheIsland(island);
-            island.updateLastAccessed();
-            
-            return island;
-        });
+        PlayerIsland cached = cache.getIsland(islandId);
+        return cached == null ? dataManager.loadIsland(islandId).thenApply(this::cacheIfPresent)
+                : CompletableFuture.completedFuture(cached);
     }
-    
-    /**
-     * Gets an island by owner UUID (loads it if not cached).
-     */
-    public CompletableFuture<PlayerIsland> getIsland(UUID ownerUuid) {
-        return getIslandByOwner(ownerUuid);
+
+    public CompletableFuture<PlayerIsland> getIsland(UUID owner) {
+        return getIslandByOwner(owner);
     }
-    
-    /**
-     * Gets an island by owner UUID.
-     */
-    public CompletableFuture<PlayerIsland> getIslandByOwner(UUID ownerUuid) {
-        return CompletableFuture.supplyAsync(() -> {
-            // Check cache first
-            PlayerIsland cached = cache.getIslandByOwner(ownerUuid);
-            if (cached != null) {
-                return cached;
-            }
-            
-            // Load from database
-            PlayerIsland island = dataManager.loadIslandByOwner(ownerUuid).join();
-            if (island != null) {
-                // Load the world
-                worldManager.loadWorld(island).join();
-                // Cache it
-                cache.cacheIsland(island);
-            }
-            return island;
-        });
+
+    public CompletableFuture<PlayerIsland> getIslandByOwner(UUID owner) {
+        PlayerIsland cached = cache.getIslandByOwner(owner);
+        return cached == null ? dataManager.loadIslandByOwner(owner).thenApply(this::cacheIfPresent)
+                : CompletableFuture.completedFuture(cached);
     }
-    
-    /**
-     * Checks if a player has an island.
-     */
-    public boolean hasIsland(UUID playerUuid) {
-        return getIslandByOwner(playerUuid).join() != null;
+
+    private PlayerIsland cacheIfPresent(PlayerIsland island) {
+        return island == null ? null : cache.cacheIsland(island);
     }
-    
-    // ==================== Teleportation ====================
-    
-    /**
-     * Teleports a player to their island.
-     */
+
     public CompletableFuture<Boolean> teleportToIsland(Player player) {
-        return CompletableFuture.supplyAsync(() -> {
-            PlayerIsland island = getIslandByOwner(player.getUniqueId()).join();
-            if (island == null) {
-                return false;
-            }
-            
-            return teleportToIsland(player, island).join();
-        });
+        return teleportToIsland(player, player.getUniqueId());
     }
-    
-    /**
-     * Teleports a player to an island by owner UUID.
-     */
+
     public CompletableFuture<Boolean> teleportToIsland(Player player, UUID islandOwner) {
-        return CompletableFuture.supplyAsync(() -> {
-            PlayerIsland island = getIslandByOwner(islandOwner).join();
-            if (island == null) {
-                return false;
+        return getIslandByOwner(islandOwner).thenCompose(island -> teleportToIsland(player, island));
+    }
+
+    public CompletableFuture<Boolean> visitIsland(Player player, UUID islandOwner) {
+        return getIslandByOwner(islandOwner).thenCompose(island -> teleportToIsland(player, island));
+    }
+
+    public CompletableFuture<Boolean> teleportToIsland(Player player, PlayerIsland requested) {
+        if (requested == null) return CompletableFuture.completedFuture(false);
+        UUID id = requested.getIslandId();
+        UUID playerId = player.getUniqueId();
+        return loadIsland(id).thenCompose(island -> onMain(() -> {
+            if (island == null || !player.isOnline() || deleting.contains(id)
+                    || travelling.size() >= MAX_TRAVEL_REQUESTS || !travelling.add(playerId)) {
+                return CompletableFuture.completedFuture(false);
             }
-            
-            return teleportToIsland(player, island).join();
+            arrivals.merge(id, 1, Integer::sum);
+            emptySince.remove(id);
+            // Load roles before the world opens. Protection listeners can then answer on the tick thread.
+            return dataManager.prepareRoles(id)
+                    .thenCompose(ignored -> onMain(() -> {
+                        IslandRole role = getCachedMemberRole(island, playerId);
+                        if (!island.isVisitorsEnabled() && (role == null || !role.hasPermission(IslandRole.MEMBER))) {
+                            player.sendMessage(Component.text("This island is not accepting visitors!", NamedTextColor.RED));
+                            return CompletableFuture.<World>completedFuture(null);
+                        }
+                        return worldManager.loadWorld(island);
+                    })).thenCompose(result -> result)
+                    .thenCompose(world -> onMain(() -> {
+                        if (world == null) return CompletableFuture.completedFuture(false);
+                        cache.activate(island);
+                        if (!player.isOnline()) return CompletableFuture.completedFuture(false);
+                        if (player.getWorld().equals(world)) return player.teleportAsync(island.getSpawnLocation(world));
+                        int pending = entering.getOrDefault(id, 0);
+                        if (world.getPlayerCount() + pending >= island.getCurrentPlayerLimit()) {
+                            return CompletableFuture.completedFuture(false);
+                        }
+                        var teleport = travel(player, island.getSpawnLocation(world));
+                        entering.merge(id, 1, Integer::sum);
+                        return teleport.whenComplete((success, failure) -> onMain(() -> {
+                            entering.computeIfPresent(id, (key, count) -> count == 1 ? null : count - 1);
+                            return null;
+                        })).thenApply(success -> {
+                            if (success) island.updateLastAccessed();
+                            if (success && !island.isOwner(playerId)) {
+                                dataManager.recordVisit(id, playerId).exceptionally(error -> {
+                                    logFailure("record a visit to " + island.getWorldName(), error);
+                                    return null;
+                                });
+                            }
+                            return success;
+                        });
+                    })).thenCompose(result -> result)
+                    .handle((success, failure) -> onMain(() -> {
+                        travelling.remove(playerId);
+                        arrivals.computeIfPresent(id, (key, count) -> count == 1 ? null : count - 1);
+                        if (!arrivals.containsKey(id) && Bukkit.getWorld(island.getWorldName()) == null) {
+                            dataManager.releaseRoles(id);
+                        }
+                        if (failure != null) logFailure("open " + island.getWorldName(), failure);
+                        return Boolean.TRUE.equals(success);
+                    })).thenCompose(result -> result);
+        }).thenCompose(result -> result)).exceptionally(error -> {
+            logFailure("look up " + requested.getWorldName(), error);
+            return false;
         });
     }
-    
-    /**
-     * Teleports a player to a specific island.
-     */
-    public CompletableFuture<Boolean> teleportToIsland(Player player, PlayerIsland island) {
-        CompletableFuture<Boolean> future = new CompletableFuture<>();
-        
-        // Load the island if not loaded
-        loadIsland(island.getIslandId()).thenAccept(loadedIsland -> {
-            plugin.getLogger().info("[Island] Island loaded successfully for " + island.getWorldName());
-            
-            // Give the world a tick to fully register with Bukkit
-            // Run on main thread after a small delay to ensure world is accessible
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                try {
-                    // Get the world
-                    World world = Bukkit.getWorld(island.getWorldName());
-                    if (world == null) {
-                        plugin.getLogger().warning("[Island] World not found after loading: " + island.getWorldName());
-                        plugin.getLogger().warning("[Island] Available worlds: " + Bukkit.getWorlds().stream()
-                            .map(World::getName).toList());
-                        future.complete(false);
-                        return;
-                    }
-                    
-                    plugin.getLogger().info("[Island] World found: " + world.getName());
-                    
-                    // Get spawn location
-                    Location spawn = island.getSpawnLocation(world);
-                    plugin.getLogger().info("[Island] Teleporting " + player.getName() + " to " + spawn);
-                    
-                    // Ensure chunk is loaded before teleporting
-                    int chunkX = spawn.getBlockX() >> 4;
-                    int chunkZ = spawn.getBlockZ() >> 4;
-                    plugin.getLogger().info("[Island] Loading chunk at " + chunkX + ", " + chunkZ);
-                    
-                    // Load the chunk synchronously
-                    if (!world.isChunkLoaded(chunkX, chunkZ)) {
-                        world.loadChunk(chunkX, chunkZ);
-                        plugin.getLogger().info("[Island] Chunk loaded");
-                    } else {
-                        plugin.getLogger().info("[Island] Chunk already loaded");
-                    }
-                    
-                    // Check if spawn location is safe
-                    org.bukkit.block.Block blockAt = spawn.getBlock();
-                    org.bukkit.block.Block blockAbove = spawn.clone().add(0, 1, 0).getBlock();
-                    org.bukkit.block.Block blockBelow = spawn.clone().add(0, -1, 0).getBlock();
-                    plugin.getLogger().info("[Island] Block at spawn: " + blockAt.getType() + " (y=" + blockAt.getY() + ")");
-                    plugin.getLogger().info("[Island] Block above spawn: " + blockAbove.getType() + " (y=" + blockAbove.getY() + ")");
-                    plugin.getLogger().info("[Island] Block below spawn: " + blockBelow.getType() + " (y=" + blockBelow.getY() + ")");
-                    plugin.getLogger().info("[Island] Player current world: " + player.getWorld().getName());
-                    plugin.getLogger().info("[Island] Target world: " + spawn.getWorld().getName());
-                    plugin.getLogger().info("[Island] Worlds equal: " + (player.getWorld().equals(spawn.getWorld())));
-                    
-                    // Force load the player into the world first if different worlds
-                    if (!player.getWorld().equals(spawn.getWorld())) {
-                        plugin.getLogger().info("[Island] Cross-world teleport detected, using vanilla command");
-                    }
-                    
-                    // Use vanilla execute command for cross-world teleportation (Bukkit API fails for SlimeWorlds)
-                    // This mimics: /execute in <world> run tp @s <x> <y> <z>
-                    String command = String.format("execute in %s run tp %s %.2f %.2f %.2f %.2f %.2f",
-                        world.getName(),
-                        player.getName(),
-                        spawn.getX(),
-                        spawn.getY(),
-                        spawn.getZ(),
-                        spawn.getYaw(),
-                        spawn.getPitch()
-                    );
-                    
-                    plugin.getLogger().info("[Island] Executing command: /" + command);
-                    boolean teleported = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
-                    plugin.getLogger().info("[Island] Teleport result: " + teleported);
-                    
-                    if (!teleported) {
-                        plugin.getLogger().warning("[Island] Teleport failed. Player state:");
-                        plugin.getLogger().warning("[Island]   - Is online: " + player.isOnline());
-                        plugin.getLogger().warning("[Island]   - Is valid: " + player.isValid());
-                        plugin.getLogger().warning("[Island]   - Health: " + player.getHealth() + "/" + player.getMaxHealth());
-                    }
-                    
-                    if (teleported) {
-                        // Track player location
-                        playerLocations.put(player.getUniqueId(), island.getIslandId());
-                        
-                        // Mark player as visiting
-                        cache.markPlayerVisit(island.getIslandId(), player.getUniqueId());
-                    }
-                    
-                    future.complete(teleported);
-                } catch (Exception e) {
-                    plugin.getLogger().warning("[Island] Error during teleport: " + e.getMessage());
-                    e.printStackTrace();
-                    future.complete(false);
-                }
-            }, 2L); // Wait 2 ticks (100ms) for world to fully register
-        });
-        
-        return future;
+
+    private CompletableFuture<Boolean> travel(Player player, Location destination) {
+        World target = destination.getWorld();
+        if (player.getWorld().equals(target)) return player.teleportAsync(destination);
+
+        // AdvancedSlimePurpur can reject Bukkit cross-world teleports after a slime world
+        // has been opened. Use the server's cross-dimension command with a ready chunk.
+        return target.getChunkAtAsync(destination).thenCompose(chunk -> onMain(() -> {
+            if (!player.isOnline() || player.isDead() || Bukkit.getWorld(target.getUID()) != target) return false;
+            String command = String.format(Locale.ROOT, "execute in %s run tp %s %.8f %.8f %.8f %.5f %.5f",
+                    target.key().asString(), player.getName(), destination.getX(), destination.getY(),
+                    destination.getZ(), destination.getYaw(), destination.getPitch());
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+            return player.getWorld().equals(target);
+        }));
     }
-    
-    /**
-     * Teleports a player to another player's island.
-     */
-    public CompletableFuture<Boolean> visitIsland(Player visitor, UUID ownerUuid) {
-        return CompletableFuture.supplyAsync(() -> {
-            PlayerIsland island = getIslandByOwner(ownerUuid).join();
-            if (island == null) {
-                return false;
-            }
-            
-            // Check if visitors are allowed
-            if (!island.isVisitorsEnabled()) {
-                // Check if the visitor is a member of the island
-                UUID visitorUuid = visitor.getUniqueId();
-                boolean isMember = island.getOwnerUuid().equals(visitorUuid);
-                
-                if (!isMember) {
-                    IslandMember.IslandRole role = getMemberRole(island.getIslandId(), visitorUuid).join();
-                    isMember = role != null && role.hasPermission(IslandMember.IslandRole.MEMBER);
-                }
-                
-                if (!isMember) {
-                    // Not a member and visitors are disabled
-                    Bukkit.getScheduler().runTask(plugin, () -> {
-                        visitor.sendMessage(Component.text("✗ ", NamedTextColor.RED, TextDecoration.BOLD)
-                            .append(Component.text("This island is not accepting visitors!", NamedTextColor.RED)));
-                    });
-                    return false;
-                }
-            }
-            
-            // Check if island allows visitors
-            int currentPlayers = cache.getPlayersOnIsland(island.getIslandId()).size();
-            if (currentPlayers >= island.getCurrentPlayerLimit()) {
-                return false;
-            }
-            
-            return teleportToIsland(visitor, island).join();
-        });
+
+    public IslandRole getCachedMemberRole(PlayerIsland island, UUID playerId) {
+        if (island.isOwner(playerId)) return IslandRole.OWNER;
+        return dataManager.cachedRole(island.getIslandId(), playerId);
     }
-    
-    // ==================== Player Management ====================
-    
-    /**
-     * Gets the island a player is currently on.
-     */
-    public UUID getCurrentIsland(UUID playerUuid) {
-        return playerLocations.get(playerUuid);
+
+    private void logFailure(String operation, Throwable error) {
+        plugin.getLogger().log(Level.WARNING, "Could not " + operation, error);
     }
-    
-    /**
-     * Marks a player as leaving an island.
-     */
-    public void playerLeftIsland(UUID playerUuid) {
-        UUID islandId = playerLocations.remove(playerUuid);
-        if (islandId != null) {
-            cache.markPlayerLeave(islandId, playerUuid);
-        }
-    }
-    
-    /**
-     * Kicks all players from an island.
-     */
-    /**
-     * Kicks all players from an island synchronously (must be called on main thread)
-     */
-    private void kickAllPlayersSync(UUID islandId) {
-        Set<UUID> players = cache.getPlayersOnIsland(islandId);
-        for (UUID playerUuid : players) {
-            Player player = Bukkit.getPlayer(playerUuid);
-            if (player != null && player.isOnline()) {
-                World mainWorld = Bukkit.getWorld("world");
-                if (mainWorld == null) {
-                    mainWorld = Bukkit.getWorlds().get(0);
-                }
-                Location spawn = mainWorld.getSpawnLocation();
-                
-                // Use vanilla command for reliable cross-world teleportation
-                // Get the world key properly - for overworld it's "minecraft:overworld"
-                String worldKey = mainWorld.key().asString();
-                String command = String.format("execute in %s run tp %s %.2f %.2f %.2f",
-                    worldKey,
-                    player.getName(),
-                    spawn.getX(),
-                    spawn.getY(),
-                    spawn.getZ()
-                );
-                
-                plugin.getLogger().info("[Island] Kicking " + player.getName() + " from island, teleporting to spawn");
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
-                player.sendMessage("§cThe island you were on has been deleted.");
-            }
-            playerLocations.remove(playerUuid);
-        }
-        cache.clearPlayers(islandId);
-    }
-    
+
     // ==================== Statistics ====================
     
     /**
@@ -477,15 +305,12 @@ public class IslandManager {
      * Updates island tokens in the database.
      */
     public CompletableFuture<Void> updateIslandTokens(UUID islandId, int newTokenAmount) {
-        return CompletableFuture.runAsync(() -> {
+        return dataManager.updateIslandTokens(islandId, newTokenAmount).thenRun(() -> {
             PlayerIsland island = cache.getIsland(islandId);
-            if (island != null) {
-                island.setIslandTokens(newTokenAmount);
-            }
-            dataManager.updateIslandTokens(islandId, newTokenAmount).join();
+            if (island != null) island.setIslandTokens(newTokenAmount);
         });
     }
-    
+
     // ==================== Members ====================
     
     /**
@@ -498,14 +323,10 @@ public class IslandManager {
     /**
      * Adds a member to an island.
      */
-    public CompletableFuture<Void> addMember(UUID islandId, UUID playerUuid, IslandMember.IslandRole role) {
-        return CompletableFuture.supplyAsync(() -> {
-            IslandMember member = new IslandMember(islandId, playerUuid, role);
-            dataManager.saveMember(member).join();
-            return null;
-        });
+    public CompletableFuture<Void> addMember(UUID islandId, UUID playerUuid, IslandRole role) {
+        return dataManager.saveMember(new IslandMember(islandId, playerUuid, role));
     }
-    
+
     /**
      * Removes a member from an island.
      */
@@ -516,97 +337,41 @@ public class IslandManager {
     /**
      * Gets a member's role on an island.
      */
-    public CompletableFuture<IslandMember.IslandRole> getMemberRole(UUID islandId, UUID playerUuid) {
-        return CompletableFuture.supplyAsync(() -> {
-            // Check if they're the owner
-            PlayerIsland island = cache.getIsland(islandId);
-            if (island != null && island.getOwnerUuid().equals(playerUuid)) {
-                return IslandMember.IslandRole.OWNER;
-            }
-            
-            // Check members list
-            List<IslandMember> members = getMembers(islandId).join();
-            for (IslandMember member : members) {
-                if (member.getPlayerUuid().equals(playerUuid)) {
-                    return member.getRole();
-                }
-            }
-            
-            return null;
+    public CompletableFuture<IslandRole> getMemberRole(UUID islandId, UUID playerUuid) {
+        return loadIsland(islandId).thenCompose(island -> {
+            if (island == null) return CompletableFuture.completedFuture(null);
+            if (island.isOwner(playerUuid)) return CompletableFuture.completedFuture(IslandRole.OWNER);
+            return dataManager.loadRole(islandId, playerUuid);
         });
     }
-    
-    /**
-     * Promotes or demotes a member to a new role.
-     */
-    public CompletableFuture<Boolean> setMemberRole(UUID islandId, UUID playerUuid, IslandMember.IslandRole newRole) {
-        return CompletableFuture.supplyAsync(() -> {
-            List<IslandMember> members = getMembers(islandId).join();
-            
-            for (IslandMember member : members) {
-                if (member.getPlayerUuid().equals(playerUuid)) {
-                    member.setRole(newRole);
-                    dataManager.saveMember(member).join();
-                    return true;
-                }
-            }
-            
-            return false;
-        });
+
+    public CompletableFuture<Boolean> setMemberRole(UUID islandId, UUID playerUuid, IslandRole newRole) {
+        return dataManager.setMemberRole(islandId, playerUuid, newRole);
     }
-    
-    /**
-     * Transfers ownership of an island to another player.
-     */
+
     public CompletableFuture<Boolean> transferOwnership(UUID islandId, UUID newOwnerUuid) {
-        return CompletableFuture.supplyAsync(() -> {
-            PlayerIsland island = cache.getIsland(islandId);
-            if (island == null) {
-                island = loadIsland(islandId).join();
-                if (island == null) return false;
-            }
-            
-            UUID oldOwnerUuid = island.getOwnerUuid();
-            
-            // Update island ownership
-            island.setOwnerUuid(newOwnerUuid);
-            dataManager.saveIsland(island).join();
-            
-            // Make old owner a co-owner
-            IslandMember oldOwnerMember = new IslandMember(islandId, oldOwnerUuid, IslandMember.IslandRole.CO_OWNER);
-            dataManager.saveMember(oldOwnerMember).join();
-            
-            // Remove new owner from members list (they're now the owner)
-            dataManager.deleteMember(islandId, newOwnerUuid).join();
-            
-            // Update cache
-            cache.cacheIsland(island);
-            
-            return true;
+        return loadIsland(islandId).thenCompose(island -> {
+            if (island == null) return CompletableFuture.completedFuture(false);
+            UUID oldOwner = island.getOwnerUuid();
+            return dataManager.transferOwnership(island, newOwnerUuid).thenApply(success -> {
+                if (success) cache.updateOwner(island, oldOwner);
+                return success;
+            });
         });
     }
-    
+
     // ==================== Invitations ====================
     
     /**
      * Sends an invitation to a player to join an island.
      */
     public CompletableFuture<Boolean> invitePlayer(UUID islandId, UUID invitedPlayer, UUID invitedBy) {
-        return CompletableFuture.supplyAsync(() -> {
-            // Check if player already has an island
-            Boolean hasMembership = dataManager.hasIslandMembership(invitedPlayer).join();
-            if (hasMembership) {
-                return false;
-            }
-            
-            // Create and save invite
-            IslandInvite invite = new IslandInvite(islandId, invitedPlayer, invitedBy);
-            dataManager.saveInvite(invite).join();
-            
-            return true;
+        return dataManager.hasIslandMembership(invitedPlayer).thenCompose(member -> {
+            if (member) return CompletableFuture.completedFuture(false);
+            return dataManager.saveInvite(new IslandInvite(islandId, invitedPlayer, invitedBy)).thenApply(ignored -> true);
         });
     }
-    
+
     /**
      * Gets all pending invites for a player.
      */
@@ -618,29 +383,14 @@ public class IslandManager {
      * Accepts an island invitation.
      */
     public CompletableFuture<Boolean> acceptInvite(UUID islandId, UUID playerUuid) {
-        return CompletableFuture.supplyAsync(() -> {
-            plugin.getLogger().info("[Island] Player " + playerUuid + " accepting invite to island " + islandId);
-            
-            // Check if player already has an island
-            Boolean hasMembership = dataManager.hasIslandMembership(playerUuid).join();
-            plugin.getLogger().info("[Island] Player has membership: " + hasMembership);
-            
-            if (hasMembership) {
-                return false;
-            }
-            
-            // Add player as member
-            plugin.getLogger().info("[Island] Adding player as MEMBER...");
-            addMember(islandId, playerUuid, IslandMember.IslandRole.MEMBER).join();
-            plugin.getLogger().info("[Island] Player added successfully");
-            
-            // Delete the invite
-            dataManager.deleteInvite(islandId, playerUuid).join();
-            
-            return true;
+        return dataManager.hasIslandMembership(playerUuid).thenCompose(member -> {
+            if (member) return CompletableFuture.completedFuture(false);
+            return addMember(islandId, playerUuid, IslandRole.MEMBER)
+                    .thenCompose(ignored -> dataManager.deleteInvite(islandId, playerUuid))
+                    .thenApply(ignored -> true);
         });
     }
-    
+
     /**
      * Declines an island invitation.
      */
@@ -662,50 +412,46 @@ public class IslandManager {
         return dataManager.getPlayerIslandId(playerUuid);
     }
     
-    // ==================== Auto-Unload System ====================
-    
-    /**
-     * Starts the auto-unload task to unload inactive islands.
-     */
-    private void startAutoUnloadTask() {
-        Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
-            long currentTime = System.currentTimeMillis();
-            long unloadThreshold = 5 * 60 * 1000; // 5 minutes
-            
-            List<UUID> toUnload = new ArrayList<>();
-            
-            for (PlayerIsland island : cache.getAllIslands()) {
-                // Skip if players are on the island
-                if (!cache.getPlayersOnIsland(island.getIslandId()).isEmpty()) {
-                    continue;
-                }
-                
-                // Check if island has been inactive
-                if (currentTime - island.getLastAccessed() > unloadThreshold) {
-                    toUnload.add(island.getIslandId());
-                }
+    private void unloadIdleIslands() {
+        long now = System.nanoTime();
+        for (PlayerIsland island : cache.getActiveIslands()) {
+            UUID id = island.getIslandId();
+            if (deleting.contains(id) || unloading.contains(id)) continue;
+            World world = Bukkit.getWorld(island.getWorldName());
+            if (world == null && !worldManager.hasPendingSave(island.getWorldName())) {
+                if (!arrivals.containsKey(id)) unloadComplete(id);
+                continue;
             }
-            
-            // Unload inactive islands
-            for (UUID islandId : toUnload) {
-                PlayerIsland island = cache.getIsland(islandId);
-                if (island != null) {
-                    // Save to database
-                    dataManager.saveIsland(island).join();
-                    
-                    // Unload world
-                    worldManager.unloadWorld(island.getWorldName()).join();
-                    
-                    // Remove from cache
-                    cache.removeIsland(islandId);
-                    
-                    plugin.getLogger().info("Auto-unloaded island: " + island.getWorldName());
-                }
+            if (arrivals.containsKey(id) || (world != null && world.getPlayerCount() != 0)) {
+                emptySince.remove(id);
+                continue;
             }
-            
-        }, 1200L, 1200L); // Run every minute (1200 ticks)
+            long since = emptySince.computeIfAbsent(id, ignored -> now);
+            if (now - since < IDLE_NANOS || unloading.size() >= MAX_PENDING_UNLOADS) continue;
+            unloading.add(id);
+            worldManager.unloadWorld(island.getWorldName(), () -> !arrivals.containsKey(id) && !deleting.contains(id))
+                    .whenComplete((unloaded, failure) -> onMain(() -> {
+                        unloading.remove(id);
+                        if (Boolean.TRUE.equals(unloaded) && !arrivals.containsKey(id)) unloadComplete(id);
+                        if (failure != null) logFailure("save and unload " + island.getWorldName(), failure);
+                        return null;
+                    }));
+        }
     }
-    
+
+    private void unloadComplete(UUID id) {
+        emptySince.remove(id);
+        PlayerIsland island = cache.getIsland(id);
+        if (island != null) {
+            dataManager.saveLastAccess(id, island.getLastAccessed()).exceptionally(error -> {
+                logFailure("save the last visit to " + island.getWorldName(), error);
+                return null;
+            });
+        }
+        dataManager.releaseRoles(id);
+        cache.deactivate(id);
+    }
+
     // ==================== Getters ====================
     
     public JavaPlugin getPlugin() {
@@ -725,6 +471,6 @@ public class IslandManager {
     }
     
     public IslandUpgradeManager getUpgradeManager() {
-        return new IslandUpgradeManager(plugin, this);
+        return upgradeManager;
     }
 }

@@ -6,194 +6,83 @@ import java.util.UUID;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
 
 import com.server.Main;
-import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
-import com.server.profiles.stats.PlayerStats;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
-/**
- * Manages custom player nametags using NMS packets
- * Sends ClientboundSetPlayerTeamPacket to display custom nametags above player heads
- * 
- * Format:
- * [{rank}] {playername} ({level}) | HP: {currenthealth}/{maxhealth} ♥
- */
-public class NametagManager {
-    
-    private static NametagManager instance;
-    private final Map<UUID, BukkitRunnable> updateTasks;
-    private final Map<UUID, Boolean> initializedPlayers;
-    
-    private NametagManager() {
-        this.updateTasks = new HashMap<>();
-        this.initializedPlayers = new HashMap<>();
-        
-        // Check if packet handler initialized successfully
-        if (!PacketNametagHandler.isInitialized()) {
-            Bukkit.getLogger().severe("[NametagManager] Failed to initialize packet handler!");
-            Bukkit.getLogger().severe("[NametagManager] Error: " + PacketNametagHandler.getError());
-            Bukkit.getLogger().severe("[NametagManager] Custom nametags will NOT work!");
-        } else {
-            Bukkit.getLogger().info("[NametagManager] Packet handler initialized successfully!");
-        }
-    }
-    
+/** Player nametags on the private scoreboards VeilCore gives each viewer. */
+public final class NametagManager {
+    private static final NametagManager INSTANCE = new NametagManager();
+    private static final Component RANK = LegacyComponentSerializer.legacySection().deserialize("§7[§fMember§7] ");
+    private final Map<UUID, BukkitTask> updates = new HashMap<>();
+    private final Map<UUID, Tag> tags = new HashMap<>();
+    private record Tag(String team, String entry, Component suffix) {}
+
+    private NametagManager() {}
+
     public static NametagManager getInstance() {
-        if (instance == null) {
-            instance = new NametagManager();
-        }
-        return instance;
+        return INSTANCE;
     }
-    
-    /**
-     * Initialize nametags for a player
-     * Creates a team via packets and sets up periodic updates
-     */
+
     public void initializePlayer(Player player) {
-        if (!PacketNametagHandler.isInitialized()) {
-            return;
-        }
-        
-        // Get team name
-        String teamName = getTeamName(player);
-        
-        // Get initial nametag data [displayName, prefix, suffix]
-        String[] nametagData = buildNametagData(player);
-        
-        // Create team via packet (mode 0)
-        PacketNametagHandler.createTeam(player, teamName, nametagData[0], nametagData[1], nametagData[2]);
-        initializedPlayers.put(player.getUniqueId(), true);
-        
-        // Set tab list display name: [Member] Name
-        updateTabListName(player);
-        
-        // Start periodic update task (every 10 ticks = 0.5 seconds)
-        BukkitRunnable task = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (!player.isOnline()) {
-                    cancel();
-                    updateTasks.remove(player.getUniqueId());
-                    return;
-                }
-                
-                updatePlayerNametag(player);
-            }
-        };
-        
-        updateTasks.put(player.getUniqueId(), task);
-        task.runTaskTimer(Main.getInstance(), 10L, 10L);
+        UUID id = player.getUniqueId();
+        if (updates.containsKey(id)) return;
+        player.playerListName(RANK.append(Component.text(player.getName(), net.kyori.adventure.text.format.NamedTextColor.WHITE)));
+        updates.put(id, Bukkit.getScheduler().runTaskTimer(Main.getInstance(), () -> {
+            if (player.isOnline()) updateNametag(player);
+            else removePlayer(player);
+        }, 10L, 10L));
+        updateNametag(player);
+        applyTo(player.getScoreboard());
     }
-    
-    /**
-     * Remove nametag updates for a player
-     */
+
     public void removePlayer(Player player) {
-        BukkitRunnable task = updateTasks.remove(player.getUniqueId());
-        if (task != null) {
-            task.cancel();
-        }
-        
-        initializedPlayers.remove(player.getUniqueId());
-        
-        // Remove team via packet (mode 1)
-        if (PacketNametagHandler.isInitialized()) {
-            String teamName = getTeamName(player);
-            PacketNametagHandler.removeTeam(teamName);
+        BukkitTask task = updates.remove(player.getUniqueId());
+        if (task != null) task.cancel();
+        Tag tag = tags.remove(player.getUniqueId());
+        if (tag == null) return;
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            Team team = viewer.getScoreboard().getTeam(tag.team());
+            if (team != null && team.hasEntry(tag.entry())) team.unregister();
         }
     }
-    
-    /**
-     * Update a player's nametag with current stats
-     */
-    private void updatePlayerNametag(Player player) {
-        if (!PacketNametagHandler.isInitialized()) {
-            return;
+
+    /** Sidebar refreshes replace the scoreboard. Restore all tags before showing it. */
+    public void applyTo(Scoreboard board) {
+        for (Tag tag : tags.values()) apply(board, tag);
+    }
+
+    private void apply(Scoreboard board, Tag tag) {
+        if (board == Bukkit.getScoreboardManager().getMainScoreboard()) return;
+        Team team = board.getTeam(tag.team());
+        if (team == null) {
+            if (board.getEntryTeam(tag.entry()) != null) return;
+            team = board.registerNewTeam(tag.team());
+            team.prefix(RANK);
+            team.addEntry(tag.entry());
         }
-        
-        // Get team name
-        String teamName = getTeamName(player);
-        
-        // Get current nametag data [displayName, prefix, suffix]
-        String[] nametagData = buildNametagData(player);
-        
-        // Update team via packet (mode 2)
-        PacketNametagHandler.updateTeam(player, teamName, nametagData[0], nametagData[1], nametagData[2]);
-        
-        // Update tab list display name
-        updateTabListName(player);
+        if (team.hasEntry(tag.entry()) && !tag.suffix().equals(team.suffix())) team.suffix(tag.suffix());
     }
-    
-    /**
-     * Update the player's tab list display name
-     */
-    private void updateTabListName(Player player) {
-        String rank = "§7[§fMember§7]";
-        player.setPlayerListName(rank + " §f" + player.getName());
-    }
-    
-    /**
-     * Get team name for a player
-     */
-    private String getTeamName(Player player) {
-        return "nt_" + player.getUniqueId().toString().substring(0, 10);
-    }
-    
-    /**
-     * Build the nametag data for a player
-     * Returns [displayName, prefix, suffix]
-     * DisplayName contains the full multi-line nametag
-     */
-    private String[] buildNametagData(Player player) {
-        // Get player profile and stats
-        Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
-        
-        String rank = "§7[§fMember§7]"; // Default rank (placeholder for future rank system)
-        int level = 1;
-        double currentHealth = player.getHealth();
-        
-        if (activeSlot != null) {
-            PlayerProfile profile = ProfileManager.getInstance().getProfiles(player.getUniqueId())[activeSlot];
-            if (profile != null) {
-                PlayerStats stats = profile.getStats();
-                
-                // Get player level from profile
-                level = profile.getProfileLevel();
-                
-                // Get health value (actual current health from Bukkit, capped at max)
-                double maxHealth = stats.getHealth();
-                currentHealth = Math.min(currentHealth, maxHealth); // Cap current at max
-            }
-        }
-        
-        // Format health value (round to 1 decimal place)
-        String healthStr = String.format("%.1f", currentHealth);
-        
-        // Build single-line nametag: [Member] PlayerName (Level) CurrentHealth♥
-        // Use prefix for rank, player name in middle, suffix for level and health
-        String prefix = rank + " ";
-        String suffix = " §7(§e" + level + "§7) §c" + healthStr + "♥";
-        
-        // Player name will appear between prefix and suffix
-        return new String[] { player.getName(), prefix, suffix };
-    }
-    
-    /**
-     * Force update all nametags for all players
-     * Useful for rank changes or other global updates
-     */
-    public void updateAllNametags() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            updatePlayerNametag(player);
-        }
-    }
-    
-    /**
-     * Update a specific player's nametag immediately (called from listeners)
-     */
+
     public void updateNametag(Player player) {
-        updatePlayerNametag(player);
+        UUID id = player.getUniqueId();
+        if (!updates.containsKey(id)) return;
+        var profile = ProfileManager.getInstance().getActivePlayerProfile(id);
+        int level = profile == null ? 1 : profile.getProfileLevel();
+        double health = profile == null ? player.getHealth() : Math.min(player.getHealth(), profile.getStats().getHealth());
+        String suffix = " §7(§e" + level + "§7) §c" + String.format("%.1f", health) + "♥";
+        Tag tag = new Tag("nt_" + id.toString().substring(0, 10), player.getName(),
+                LegacyComponentSerializer.legacySection().deserialize(suffix));
+        if (tag.equals(tags.put(id, tag))) return;
+        for (Player viewer : Bukkit.getOnlinePlayers()) apply(viewer.getScoreboard(), tag);
+    }
+
+    public void updateAllNametags() {
+        for (Player player : Bukkit.getOnlinePlayers()) updateNametag(player);
     }
 }

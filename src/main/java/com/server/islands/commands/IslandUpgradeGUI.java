@@ -132,7 +132,7 @@ public class IslandUpgradeGUI {
             int nextSize = island.getNextSize();
             lore.add(Component.text("Next: ", NamedTextColor.GREEN)
                 .append(Component.text(nextSize + "x" + nextSize, NamedTextColor.WHITE))
-                .append(Component.text(" (+2 blocks)", NamedTextColor.GRAY)));
+                .append(Component.text(" (+" + (nextSize - currentSize) + " blocks)", NamedTextColor.GRAY)));
             lore.add(Component.empty());
             lore.add(Component.text("━━━ Cost ━━━", NamedTextColor.DARK_GRAY, TextDecoration.STRIKETHROUGH));
             lore.add(Component.text("  ⛃ ", NamedTextColor.GOLD)
@@ -142,8 +142,7 @@ public class IslandUpgradeGUI {
                 .append(Component.text(nextTokenCost + " Island Tokens", 
                     islandTokens >= nextTokenCost ? NamedTextColor.GREEN : NamedTextColor.RED)));
             lore.add(Component.empty());
-            lore.add(Component.text("Each upgrade adds 1 block", NamedTextColor.DARK_GRAY));
-            lore.add(Component.text("in each direction (2 total).", NamedTextColor.DARK_GRAY));
+            lore.add(Component.text("Expands the border on all sides.", NamedTextColor.DARK_GRAY));
             lore.add(Component.empty());
             
             if (playerUnits >= nextUnitCost && islandTokens >= nextTokenCost) {

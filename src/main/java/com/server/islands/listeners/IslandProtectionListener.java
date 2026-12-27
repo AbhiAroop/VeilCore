@@ -55,17 +55,9 @@ public class IslandProtectionListener implements Listener {
             return true; // Not an island world, allow
         }
         
-        // Find which island this location belongs to
-        PlayerIsland island = null;
-        for (PlayerIsland checkIsland : islandManager.getCache().getAllIslands()) {
-            if (checkIsland.getWorldName().equals(worldName)) {
-                island = checkIsland;
-                break;
-            }
-        }
-        
+        PlayerIsland island = islandManager.getCache().getIslandByWorld(worldName);
         if (island == null) {
-            return true; // Island not loaded, allow for now
+            return false; // Island data is still loading
         }
         
         UUID playerUuid = player.getUniqueId();
@@ -76,7 +68,7 @@ public class IslandProtectionListener implements Listener {
         }
         
         // Check if player is a member with build permissions
-        IslandMember.IslandRole role = islandManager.getMemberRole(island.getIslandId(), playerUuid).join();
+        IslandMember.IslandRole role = islandManager.getCachedMemberRole(island, playerUuid);
         
         if (role != null && role.hasPermission(IslandMember.IslandRole.MEMBER)) {
             return true; // MEMBER or higher can build
@@ -160,20 +152,14 @@ public class IslandProtectionListener implements Listener {
             return; // Not an island world
         }
         
-        // Find which island this location belongs to
-        PlayerIsland island = null;
-        for (PlayerIsland checkIsland : islandManager.getCache().getAllIslands()) {
-            if (checkIsland.getWorldName().equals(worldName)) {
-                island = checkIsland;
-                break;
-            }
-        }
-        
+        PlayerIsland island = islandManager.getCache().getIslandByWorld(worldName);
         if (island == null) {
-            return; // Island not loaded
+            event.setCancelled(true);
+            return;
         }
         
         UUID damagerUuid = damager.getUniqueId();
+        IslandMember.IslandRole damagerRole = islandManager.getCachedMemberRole(island, damagerUuid);
         
         // Check if target is a player (PVP check)
         if (event.getEntity() instanceof Player) {
@@ -181,8 +167,7 @@ public class IslandProtectionListener implements Listener {
             UUID victimUuid = victim.getUniqueId();
             
             // Check if both are members of this island
-            IslandMember.IslandRole damagerRole = islandManager.getMemberRole(island.getIslandId(), damagerUuid).join();
-            IslandMember.IslandRole victimRole = islandManager.getMemberRole(island.getIslandId(), victimUuid).join();
+            IslandMember.IslandRole victimRole = islandManager.getCachedMemberRole(island, victimUuid);
             
             boolean damagerIsMember = island.getOwnerUuid().equals(damagerUuid) || (damagerRole != null && damagerRole.hasPermission(IslandMember.IslandRole.MEMBER));
             boolean victimIsMember = island.getOwnerUuid().equals(victimUuid) || (victimRole != null && victimRole.hasPermission(IslandMember.IslandRole.MEMBER));
@@ -202,9 +187,7 @@ public class IslandProtectionListener implements Listener {
         }
         
         // Check if player is a member
-        IslandMember.IslandRole role = islandManager.getMemberRole(island.getIslandId(), damagerUuid).join();
-        
-        if (role != null && role.hasPermission(IslandMember.IslandRole.MEMBER)) {
+        if (damagerRole != null && damagerRole.hasPermission(IslandMember.IslandRole.MEMBER)) {
             return; // Members can attack entities
         }
         

@@ -15,6 +15,7 @@ import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
 
 import com.server.Main;
+import com.server.nametags.NametagManager;
 import com.server.islands.data.PlayerIsland;
 import com.server.islands.managers.IslandManager;
 import com.server.profiles.PlayerProfile;
@@ -207,16 +208,8 @@ public class ScoreboardManager {
      * Checks all cached islands for a matching world name.
      */
     private UUID findIslandIdByWorldName(String worldName) {
-        try {
-            for (PlayerIsland island : islandManager.getCache().getAllIslands()) {
-                if (island.getWorldName().equals(worldName)) {
-                    return island.getIslandId();
-                }
-            }
-        } catch (Exception e) {
-            // Island cache not available or error occurred
-        }
-        return null;
+        PlayerIsland island = islandManager.getCache().getIslandByWorld(worldName);
+        return island == null ? null : island.getIslandId();
     }
     
     private void updateDefaultScoreboard(Player player, PlayerProfile profile, org.bukkit.scoreboard.ScoreboardManager bukkitManager) {
@@ -258,6 +251,7 @@ public class ScoreboardManager {
         objective.getScore("§6§l━━━━━━━━━━━━━━━").setScore(scoreValue);
         
         // Apply the scoreboard to the player
+        NametagManager.getInstance().applyTo(board);
         player.setScoreboard(board);
     }
     
@@ -310,6 +304,7 @@ public class ScoreboardManager {
         objective.getScore("§6§l━━━━━━━━━━━━━━━").setScore(scoreValue);
         
         // Apply the scoreboard to the player
+        NametagManager.getInstance().applyTo(board);
         player.setScoreboard(board);
     }
 }

@@ -249,11 +249,12 @@ public class IslandRedstoneListener implements Listener {
         Map<Location, Material> newCache = new HashMap<>();
         
         // Scan within the island's border
-        int radius = island.getCurrentSize() / 2;
+        int size = island.getCurrentSize();
+        int min = -size / 2;
         Location center = new Location(world, 0, 0, 0);
         
-        for (int x = -radius; x <= radius; x++) {
-            for (int z = -radius; z <= radius; z++) {
+        for (int x = min; x < min + size; x++) {
+            for (int z = min; z < min + size; z++) {
                 for (int y = world.getMinHeight(); y < world.getMaxHeight(); y++) {
                     Location loc = center.clone().add(x, y, z);
                     

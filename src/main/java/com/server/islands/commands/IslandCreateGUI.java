@@ -32,7 +32,7 @@ public class IslandCreateGUI {
      */
     public static void open(Player player, IslandManager islandManager) {
         // Check if player already has an island
-        islandManager.loadIsland(player.getUniqueId()).thenAccept(existingIsland -> {
+        islandManager.getIslandByOwner(player.getUniqueId()).thenAccept(existingIsland -> {
             if (existingIsland != null) {
                 player.sendMessage(Component.text("✗ ", NamedTextColor.RED, TextDecoration.BOLD)
                     .append(Component.text("You already have an island!", NamedTextColor.RED)));
@@ -159,33 +159,22 @@ public class IslandCreateGUI {
     public static void handleClick(Player player, IslandType type, IslandManager islandManager) {
         player.closeInventory();
         
-        // Create the island
+        player.sendMessage(Component.text("Preparing your island...", NamedTextColor.YELLOW));
         islandManager.createIsland(player, type).thenAccept(island -> {
-            if (island != null) {
-                player.sendMessage(Component.text("✓ ", NamedTextColor.GREEN, TextDecoration.BOLD)
-                    .append(Component.text("Island created successfully!", NamedTextColor.GREEN)));
-                player.sendMessage(Component.text("Type: ", NamedTextColor.GRAY)
-                    .append(Component.text(type.getDisplayName(), getTypeColor(type))));
-                player.sendMessage(Component.text("Teleporting...", NamedTextColor.YELLOW));
-                
-                // Teleport to the island after a short delay
-                Bukkit.getScheduler().runTaskLater(islandManager.getPlugin(), () -> {
-                    islandManager.getPlugin().getLogger().info("[Island] Attempting to teleport " + player.getName() + " to island " + island.getIslandId());
-                    islandManager.teleportToIsland(player, island).thenAccept(success -> {
-                        if (success) {
-                            player.sendMessage(Component.text("Welcome to your new island!", NamedTextColor.GREEN, TextDecoration.BOLD));
-                            islandManager.getPlugin().getLogger().info("[Island] Successfully teleported " + player.getName() + " to island");
-                        } else {
-                            player.sendMessage(Component.text("✗ ", NamedTextColor.RED, TextDecoration.BOLD)
-                                .append(Component.text("Failed to teleport to island. Please try /island home", NamedTextColor.RED)));
-                            islandManager.getPlugin().getLogger().warning("[Island] Failed to teleport " + player.getName() + " to island");
-                        }
-                    });
-                }, 20L); // 1 second delay
-            } else {
-                player.sendMessage(Component.text("✗ ", NamedTextColor.RED, TextDecoration.BOLD)
-                    .append(Component.text("Failed to create island. You may not have enough currency or already have an island.", NamedTextColor.RED)));
+            if (!player.isOnline()) return;
+            if (island == null) {
+                player.sendMessage(Component.text(
+                        "Could not create an island. Check your balance and whether you already have an island, or try again shortly.",
+                        NamedTextColor.RED));
+                return;
             }
+            player.sendMessage(Component.text("Your " + type.getDisplayName() + " is ready!", NamedTextColor.GREEN));
+            islandManager.teleportToIsland(player, island).thenAccept(success -> {
+                if (!player.isOnline()) return;
+                player.sendMessage(success
+                        ? Component.text("Welcome to your new island!", NamedTextColor.GREEN)
+                        : Component.text("Your island is saved. Try /island home to travel there.", NamedTextColor.RED));
+            });
         });
     }
     

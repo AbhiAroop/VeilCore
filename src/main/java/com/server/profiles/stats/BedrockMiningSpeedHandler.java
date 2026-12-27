@@ -14,14 +14,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDamageAbortEvent;
 import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
-import com.comphenix.protocol.PacketType;
-import com.comphenix.protocol.ProtocolLibrary;
-import com.comphenix.protocol.events.PacketContainer;
-import com.comphenix.protocol.wrappers.BlockPosition;
 import com.server.Main;
 import com.server.debug.DebugManager;
 import com.server.debug.DebugManager.DebugSystem;
@@ -64,80 +61,24 @@ public class BedrockMiningSpeedHandler implements Listener {
     
     public BedrockMiningSpeedHandler(Main plugin) {
         this.plugin = plugin;
-        
-        // Listen for arm animation packets to detect continuous mining
-        ProtocolLibrary.getProtocolManager().addPacketListener(
-            new com.comphenix.protocol.events.PacketAdapter(plugin, 
-                com.comphenix.protocol.events.ListenerPriority.NORMAL, 
-                PacketType.Play.Client.ARM_ANIMATION) {
-                
-                @Override
-                public void onPacketReceiving(com.comphenix.protocol.events.PacketEvent event) {
-                    Player player = event.getPlayer();
-                    
-                    // Only track for Bedrock players who are actively mining
-                    if (BedrockPlayerUtil.isBedrockPlayer(player) && activeMining.containsKey(player.getUniqueId())) {
-                        lastArmSwing.put(player.getUniqueId(), System.currentTimeMillis());
-                        
-                        DebugManager.getInstance().debug(DebugSystem.MINING, 
-                            "Bedrock player " + player.getName() + " - ARM_ANIMATION packet received");
-                    }
-                }
-            }
-        );
     }
-    
-    /**
-     * Send block crack animation using ProtocolLib for better control
-     * This ensures consistent animation across Java and Bedrock clients through Geyser
-     */
+
+    // Bukkit delivers arm swings on the server thread alongside the mining tasks.
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSwing(PlayerAnimationEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        if (activeMining.containsKey(id)) lastArmSwing.put(id, System.currentTimeMillis());
+    }
+
     private void sendBlockCrackPacket(Player player, Block block, int destroyStage, int entityId) {
-        try {
-            DebugManager.getInstance().debug(DebugSystem.MINING, 
-                ">>> PACKET SEND START - Player: " + player.getName() + " | EntityID: " + entityId + 
-                " | Block: " + block.getX() + "," + block.getY() + "," + block.getZ() + 
-                " | DestroyStage: " + destroyStage);
-            
-            PacketContainer packet = ProtocolLibrary.getProtocolManager().createPacket(PacketType.Play.Server.BLOCK_BREAK_ANIMATION);
-            
-            // Set entity ID (unique identifier for this break animation)
-            packet.getIntegers().write(0, entityId);
-            
-            // Set block position
-            BlockPosition blockPos = new BlockPosition(block.getX(), block.getY(), block.getZ());
-            packet.getBlockPositionModifier().write(0, blockPos);
-            
-            // Set destroy stage (0-9, or 255 to remove animation)
-            packet.getIntegers().write(1, destroyStage);
-            
-            // Send to the mining player
-            ProtocolLibrary.getProtocolManager().sendServerPacket(player, packet);
-            
-            // Also send to nearby players
-            int nearbyCount = 0;
-            for (org.bukkit.entity.Entity entity : block.getWorld().getNearbyEntities(block.getLocation(), 64, 64, 64)) {
-                if (entity instanceof Player) {
-                    Player nearbyPlayer = (Player) entity;
-                    if (!nearbyPlayer.equals(player)) {
-                        try {
-                            ProtocolLibrary.getProtocolManager().sendServerPacket(nearbyPlayer, packet);
-                            nearbyCount++;
-                        } catch (Exception ignored) {}
-                    }
-                }
-            }
-            
-            DebugManager.getInstance().debug(DebugSystem.MINING, 
-                "<<< PACKET SENT - EntityID: " + entityId + " | Block: " + 
-                block.getX() + "," + block.getY() + "," + block.getZ() + 
-                " | DestroyStage: " + destroyStage + " | Sent to " + (nearbyCount + 1) + " players");
-            
-        } catch (Exception e) {
-            DebugManager.getInstance().debug(DebugSystem.MINING, 
-                "!!! PACKET FAILED - EntityID: " + entityId + " | Error: " + e.getMessage());
+        float progress = destroyStage >= 0 && destroyStage < 10 ? (destroyStage + 1) / 10f : 0f;
+        var location = block.getLocation();
+        player.sendBlockDamage(location, progress, entityId);
+        for (Player viewer : block.getWorld().getNearbyPlayers(location, 64)) {
+            if (!viewer.equals(player)) viewer.sendBlockDamage(location, progress, entityId);
         }
     }
-    
+
     /**
      * Handle when a Bedrock player starts damaging a block
      */

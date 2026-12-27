@@ -280,6 +280,13 @@ public class Main extends JavaPlugin {
                 getLogger().warning("Error shutting down challenge system: " + e.getMessage());
             }
         }
+        if (islandManager != null) {
+            try {
+                islandManager.shutdown().join();
+            } catch (Exception e) {
+                getLogger().log(java.util.logging.Level.WARNING, "Could not shut down islands cleanly", e);
+            }
+        }
 
         if (healthRegenerationManager != null) {
             healthRegenerationManager.cleanup();
@@ -335,6 +342,7 @@ public class Main extends JavaPlugin {
         this.getServer().getPluginManager().registerEvents(new CustomMobListener(this), this);
         this.getServer().getPluginManager().registerEvents(new NPCDamageListener(this), this);
         this.getCommand("animdebug").setExecutor(new AnimationDebugCommand(this));
+        this.getCommand("pasteschem").setExecutor(new com.server.commands.PasteSchematicCommand(this));
         
         // Register skill listeners
         this.getServer().getPluginManager().registerEvents(new SkillEventListener(this), this);
@@ -667,6 +675,9 @@ public class Main extends JavaPlugin {
                 
                 // Initialize scoreboard manager AFTER island manager is ready
                 scoreboardManager = new ScoreboardManager(this, islandManager);
+            }).exceptionally(error -> {
+                getLogger().log(java.util.logging.Level.SEVERE, "Could not initialize the island system", error);
+                return null;
             });
 
             // Register island command

@@ -33,10 +33,12 @@ public final class VanillaEquipment {
         tools("WOODEN", 4, .05);
         tools("GOLDEN", 4, .3);
         tools("STONE", 5, .1);
+        tools("COPPER", 5, .125);
         tools("IRON", 6, .15);
         tools("DIAMOND", 7, .2);
         tools("NETHERITE", 8, .25);
         armor("LEATHER", 1, 3, 2, 1);
+        armor("COPPER", 2, 4, 3, 1);
         armor("GOLDEN", 2, 5, 3, 1);
         armor("CHAINMAIL", 2, 5, 4, 1);
         armor("IRON", 2, 6, 5, 2);
@@ -68,6 +70,10 @@ public final class VanillaEquipment {
     }
 
     private static void tools(String tier, int damage, double miningSpeed) {
+        // Spears retain their native charge, range and kinetic weapon components.
+        var spear = register(Material.valueOf(tier + "_SPEAR"));
+        spear.physicalDamage = damage - 3;
+        spear.attackSpeed = .5;
         for (String kind : List.of("SWORD", "AXE", "PICKAXE", "SHOVEL", "HOE")) {
             var stats = register(Material.valueOf(tier + "_" + kind));
             stats.physicalDamage = damage;
@@ -186,7 +192,8 @@ public final class VanillaEquipment {
         }
         if (!changed) return item;
         ItemStack result = item.clone();
-        result.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, kept.showInTooltip(attributes.showInTooltip()));
+        // Tooltip visibility lives on the item in TOOLTIP_DISPLAY and survives the clone.
+        result.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, kept);
         return result;
     }
 }

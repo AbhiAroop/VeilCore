@@ -6,6 +6,8 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
 
 public class PlayerStats {
+    public static final double BASE_MOVEMENT_SPEED = 0.1;
+
     // Combat Stats
     private int health;
     private int armor;
@@ -68,7 +70,7 @@ public class PlayerStats {
     private int defaultPhysicalDamage = 5;
     private int defaultMagicDamage = 5;
     private int defaultMana = 100;
-    private double defaultSpeed = 0.1;
+    private double defaultSpeed = BASE_MOVEMENT_SPEED;
     private double defaultCritDmg = 1.5;
     private double defaultCritChance = 0.00;
     private double defaultBurstDmg = 2.0;
@@ -118,7 +120,7 @@ public class PlayerStats {
         this.magicDamage = defaultMagicDamage;
         this.mana = defaultMana;
         this.totalMana = defaultMana;
-        this.speed = defaultSpeed;
+        this.speed = getDefaultSpeed();
         this.criticalDamage = defaultCritDmg;
         this.criticalChance = defaultCritChance;
         this.burstDamage = defaultBurstDmg;
@@ -172,7 +174,11 @@ public class PlayerStats {
     public void setMana(int mana) { this.mana = Math.max(0, mana); }
     
     public double getSpeed() { return speed; }
-    public void setSpeed(double speed) { this.speed = Math.max(0.1, speed); }
+    public void setSpeed(double speed) { this.speed = validSpeed(speed); }
+
+    private static double validSpeed(double speed) {
+        return Double.isFinite(speed) ? Math.max(BASE_MOVEMENT_SPEED, speed) : BASE_MOVEMENT_SPEED;
+    }
     
     public double getCriticalDamage() { return criticalDamage; }
     public void setCriticalDamage(double criticalDamage) { this.criticalDamage = Math.max(1.0, criticalDamage); }
@@ -331,7 +337,7 @@ public class PlayerStats {
     }   
 
     public double getDefaultSpeed() {
-        return defaultSpeed;
+        return validSpeed(defaultSpeed);
     }
 
     public double getDefaultCriticalDamage() {
@@ -608,7 +614,7 @@ public class PlayerStats {
         setFishingPrecision(defaultFishingPrecision + equipment.fishingPrecision);
         setSeaMonsterAffinity(defaultSeaMonsterAffinity + equipment.seaMonsterAffinity);
         setTreasureSense(defaultTreasureSense + equipment.treasureSense);
-        setSpeed(defaultSpeed);
+        setSpeed(getDefaultSpeed() + equipment.movementSpeed);
         setFarmingFortune(defaultFarmingFortune + equipment.farmingFortune);
         setLootingFortune(defaultLootingFortune);
         setLuck(defaultLuck);
@@ -627,7 +633,7 @@ public class PlayerStats {
             case SkillRewardType.PHYSICAL_DAMAGE -> defaultPhysicalDamage += (int) amount;
             case SkillRewardType.MAGIC_DAMAGE -> defaultMagicDamage += (int) amount;
             case SkillRewardType.MANA -> defaultMana += (int) amount;
-            case SkillRewardType.SPEED -> defaultSpeed += amount;
+            case SkillRewardType.SPEED -> defaultSpeed = validSpeed(getDefaultSpeed() + amount);
             case SkillRewardType.CRITICAL_DAMAGE -> defaultCritDmg += amount;
             case SkillRewardType.CRITICAL_CHANCE -> defaultCritChance += amount;
             case SkillRewardType.COOLDOWN_REDUCTION -> defaultCDR += (int) amount;
