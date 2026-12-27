@@ -5,6 +5,9 @@ import java.util.List;
 
 import org.bukkit.inventory.ItemStack;
 
+import com.server.items.EquipmentLore;
+import net.kyori.adventure.text.Component;
+
 import com.server.enchantments.elements.ElementType;
 import com.server.enchantments.elements.HybridElement;
 
@@ -99,16 +102,16 @@ public class EnchantmentData {
         
         // PRESERVE ORIGINAL ITEM META BEFORE NBT OPERATIONS
         org.bukkit.inventory.meta.ItemMeta originalMeta = item.hasItemMeta() ? item.getItemMeta().clone() : null;
-        String originalName = null;
-        List<String> originalLore = null;
+        Component originalName = null;
+        List<Component> originalLore = null;
         Integer originalCustomModelData = null;
         
         if (originalMeta != null) {
             if (originalMeta.hasDisplayName()) {
-                originalName = originalMeta.getDisplayName();
+                originalName = originalMeta.displayName();
             }
             if (originalMeta.hasLore()) {
-                originalLore = new ArrayList<>(originalMeta.getLore());
+                originalLore = new ArrayList<>(originalMeta.lore());
             }
             if (originalMeta.hasCustomModelData()) {
                 originalCustomModelData = originalMeta.getCustomModelData();
@@ -333,10 +336,10 @@ public class EnchantmentData {
         org.bukkit.inventory.meta.ItemMeta meta = item.getItemMeta();
         if (meta != null) {
             if (originalName != null) {
-                meta.setDisplayName(originalName);
+                meta.displayName(originalName);
             }
             if (originalLore != null) {
-                meta.setLore(originalLore);
+                meta.lore(originalLore);
             }
             if (originalCustomModelData != null) {
                 meta.setCustomModelData(originalCustomModelData);
@@ -356,67 +359,12 @@ public class EnchantmentData {
         if (item == null || !item.hasItemMeta()) return;
         
         org.bukkit.inventory.meta.ItemMeta meta = item.getItemMeta();
-        List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-        
-        // Find and remove ONLY the enchantment section
-        // Look for the specific enchantment header format: "§m          §r §6⚔ Enchantments §r§m          §r"
-        int enchantSectionStart = -1;
-        int enchantSectionEnd = -1;
-        
-        for (int i = 0; i < lore.size(); i++) {
-            String line = lore.get(i);
-            String stripped = org.bukkit.ChatColor.stripColor(line);
-            
-            // Find enchantment header - look for "Enchantments" with decorative formatting
-            if (stripped != null && stripped.contains("Enchantments") && line.contains("§m")) {
-                // Check if there's an empty line before this header
-                if (i > 0 && lore.get(i - 1).trim().isEmpty()) {
-                    enchantSectionStart = i - 1; // Include the empty line before header
-                } else {
-                    enchantSectionStart = i; // Start from the header itself
-                }
-            }
-            // If we found the start, look for where enchantment section ends
-            else if (enchantSectionStart >= 0 && enchantSectionEnd == -1) {
-                // Enchantment section ends when:
-                // 1. We hit another section header (contains §m but not "Enchantments")
-                // 2. We hit an empty line followed by non-enchantment content
-                // 3. We reach end of lore
-                
-                String currentStripped = org.bukkit.ChatColor.stripColor(line);
-                if (currentStripped != null && line.contains("§m") && !currentStripped.contains("Enchantments")) {
-                    // Another section header found - don't include the empty line before it
-                    enchantSectionEnd = i;
-                    if (i > 0 && lore.get(i - 1).trim().isEmpty()) {
-                        enchantSectionEnd = i - 1;
-                    }
-                    break;
-                }
-            }
-        }
-        
-        // If we found the start but not the end, enchantments go to end of lore
-        if (enchantSectionStart >= 0 && enchantSectionEnd == -1) {
-            enchantSectionEnd = lore.size();
-        }
-        
-        // Remove old enchantment section if found
-        if (enchantSectionStart >= 0 && enchantSectionEnd > enchantSectionStart) {
-            for (int i = enchantSectionEnd - 1; i >= enchantSectionStart; i--) {
-                lore.remove(i);
-            }
-        }
-        
-        // Get all enchantments from NBT
+        List<Component> lore = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+        EquipmentLore.removeEnchantments(lore);
         List<EnchantmentData> enchantments = getEnchantmentsFromItem(item);
-        
         if (!enchantments.isEmpty()) {
-            // Add enchantment section at the END of existing lore
-            lore.add("");
-            lore.add(org.bukkit.ChatColor.GRAY + "§m          §r " + 
-                    org.bukkit.ChatColor.GOLD + "⚔ Enchantments §r" + 
-                    org.bukkit.ChatColor.GRAY + "§m          §r");
-            
+            EquipmentLore.enchantmentHeading(lore);
+
             // Add each enchantment
             for (EnchantmentData data : enchantments) {
                 // Get the enchantment from registry
@@ -438,18 +386,18 @@ public class EnchantmentData {
                     
                     // Enchantment name line with level and quality
                     // Format: "• 🔥 Ember Veil III [Legendary]"
-                    lore.add(org.bukkit.ChatColor.GRAY + "• " + elementIcon + 
+                    lore.add(EquipmentLore.upright(org.bukkit.ChatColor.GRAY + "• " + elementIcon +
                             enchant.getDisplayName() + " " +
                             level.getDisplayName() + " " +
-                            quality.getColor() + "[" + quality.getDisplayName() + "]");
+                            quality.getColor() + "[" + quality.getDisplayName() + "]"));
                     
                     // Description
-                    lore.add(org.bukkit.ChatColor.DARK_GRAY + "  " + enchant.getDescription());
+                    lore.add(EquipmentLore.upright(org.bukkit.ChatColor.GRAY + "  " + enchant.getDescription()));
                 }
             }
         }
         
-        meta.setLore(lore);
+        meta.lore(lore);
         item.setItemMeta(meta);
     }
     
@@ -464,7 +412,7 @@ public class EnchantmentData {
         
         if (!nbtItem.hasKey(NBT_COUNT)) return enchantments;
         
-        int count = nbtItem.getInteger(NBT_COUNT);
+        int count = Math.min(nbtItem.getInteger(NBT_COUNT), nbtItem.getKeys().size());
         
         for (int i = 0; i < count; i++) {
             String prefix = NBT_PREFIX + i + "_";
@@ -472,9 +420,13 @@ public class EnchantmentData {
             if (!nbtItem.hasKey(prefix + "ID")) continue;
             
             String id = nbtItem.getString(prefix + "ID");
-            EnchantmentQuality quality = EnchantmentQuality.valueOf(
-                nbtItem.getString(prefix + "Quality"));
-            
+            EnchantmentQuality quality;
+            try {
+                quality = EnchantmentQuality.valueOf(nbtItem.getString(prefix + "Quality"));
+            } catch (IllegalArgumentException | NullPointerException invalid) {
+                continue;
+            }
+
             // Load level (default to I if not present for backwards compatibility)
             EnchantmentLevel level = EnchantmentLevel.I;
             if (nbtItem.hasKey(prefix + "Level")) {
@@ -483,6 +435,7 @@ public class EnchantmentData {
             
             // Load scaled stats
             int statCount = nbtItem.getInteger(prefix + "StatCount");
+            if (statCount < 0 || statCount > nbtItem.getKeys().size()) continue;
             double[] stats = new double[statCount];
             for (int j = 0; j < statCount; j++) {
                 stats[j] = nbtItem.getDouble(prefix + "Stat_" + j);
@@ -519,6 +472,7 @@ public class EnchantmentData {
                 }
             }
             
+            if (element == null && hybrid == null) continue;
             enchantments.add(new EnchantmentData(id, quality, level, stats, affinity, 
                                                 element, hybrid, isHybrid));
         }
@@ -554,26 +508,11 @@ public class EnchantmentData {
         
         if (!nbtItem.hasKey(NBT_COUNT)) return;
         
-        int count = nbtItem.getInteger(NBT_COUNT);
-        
-        // Remove all enchantment keys
-        for (int i = 0; i < count; i++) {
-            String prefix = NBT_PREFIX + i + "_";
-            nbtItem.removeKey(prefix + "ID");
-            nbtItem.removeKey(prefix + "Quality");
-            nbtItem.removeKey(prefix + "Affinity");
-            nbtItem.removeKey(prefix + "Type");
-            nbtItem.removeKey(prefix + "Element");
-            nbtItem.removeKey(prefix + "Hybrid");
-            nbtItem.removeKey(prefix + "StatCount");
-            
-            // Remove stats
-            for (int j = 0; j < 10; j++) { // Assume max 10 stats
-                nbtItem.removeKey(prefix + "Stat_" + j);
-            }
+        for (String key : List.copyOf(nbtItem.getKeys())) {
+            if (key.startsWith(NBT_PREFIX) || key.equals(NBT_COUNT)) nbtItem.removeKey(key);
         }
-        
-        nbtItem.removeKey(NBT_COUNT);
-        nbtItem.applyNBT(item);
+        // applyNBT creates a fresh stack without the original Paper components, including lore and model.
+        item.setItemMeta(nbtItem.getItem().getItemMeta());
+        updateItemLore(item);
     }
 }

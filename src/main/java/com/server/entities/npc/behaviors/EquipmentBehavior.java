@@ -1,7 +1,6 @@
 package com.server.entities.npc.behaviors;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.bukkit.Material;
@@ -191,7 +190,7 @@ public class EquipmentBehavior implements NPCBehavior {
             return;
         }
         
-        List<String> lore = item.getItemMeta().getLore();
+        var lore = item.getItemMeta().lore();
         if (lore == null) return;
         
         // Log the item being processed
@@ -201,9 +200,9 @@ public class EquipmentBehavior implements NPCBehavior {
             Main.getInstance().getLogger().info("Processing item stats for NPC: " + itemName);
         }
         
-        for (String line : lore) {
+        for (var line : lore) {
             // Remove color codes for parsing
-            String cleanLine = line.replaceAll("§[0-9a-fA-Fk-oK-OrR]", "").trim();
+            String cleanLine = com.server.items.EquipmentLore.statText(line);
             
             // Debug the lore line we're processing
             if (Main.getInstance().isDebugMode()) {

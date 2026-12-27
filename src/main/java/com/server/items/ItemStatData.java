@@ -31,6 +31,7 @@ public class ItemStatData {
     private static final String CRIT_DAMAGE = NBT_PREFIX + "CritDamage";
     private static final String OMNIVAMP = NBT_PREFIX + "Omnivamp";
     private static final String MINING_FORTUNE = NBT_PREFIX + "MiningFortune";
+    private static final String FARMING_FORTUNE = NBT_PREFIX + "FarmingFortune";
     private static final String MINING_SPEED = NBT_PREFIX + "MiningSpeed";
     private static final String BUILD_RANGE = NBT_PREFIX + "BuildRange";
     private static final String LURE_POTENCY = NBT_PREFIX + "LurePotency";
@@ -136,6 +137,11 @@ public class ItemStatData {
             return this;
         }
         
+        public Builder farmingFortune(double value) {
+            if (value != 0) nbtItem.setDouble(FARMING_FORTUNE, value);
+            return this;
+        }
+
         public Builder miningSpeed(double value) {
             if (value != 0) nbtItem.setDouble(MINING_SPEED, value);
             return this;
@@ -210,6 +216,7 @@ public class ItemStatData {
         public double critDamage = 0;
         public double omnivamp = 0;
         public double miningFortune = 0;
+        public double farmingFortune = 0;
         public double miningSpeed = 0;
         public double buildRange = 0;
         public int lurePotency = 0;
@@ -219,19 +226,53 @@ public class ItemStatData {
         public double fishingPrecision = 0;
         public double seaMonsterAffinity = 0;
         public double treasureSense = 0;
+
+        public void add(Stats other) {
+            health += other.health;
+            armor += other.armor;
+            magicResist += other.magicResist;
+            physicalDamage += other.physicalDamage;
+            rangedDamage += other.rangedDamage;
+            magicDamage += other.magicDamage;
+            mana += other.mana;
+            cooldownReduction += other.cooldownReduction;
+            healthRegen += other.healthRegen;
+            attackSpeed += other.attackSpeed;
+            attackRange += other.attackRange;
+            size += other.size;
+            lifeSteal += other.lifeSteal;
+            critChance += other.critChance;
+            critDamage += other.critDamage;
+            omnivamp += other.omnivamp;
+            miningFortune += other.miningFortune;
+            farmingFortune += other.farmingFortune;
+            miningSpeed += other.miningSpeed;
+            buildRange += other.buildRange;
+            lurePotency += other.lurePotency;
+            fishingFortune += other.fishingFortune;
+            fishingResilience += other.fishingResilience;
+            fishingFocus += other.fishingFocus;
+            fishingPrecision += other.fishingPrecision;
+            seaMonsterAffinity += other.seaMonsterAffinity;
+            treasureSense += other.treasureSense;
+        }
     }
     
-    /**
-     * Read all stats from an item
-     */
+    /** Resolve one source of truth. A custom item's base material never adds a second bonus. */
     public static Stats getStats(ItemStack item) {
-        Stats stats = new Stats();
-        if (item == null || item.getType() == org.bukkit.Material.AIR) {
-            return stats;
+        if (item == null || item.getType().isAir()) return new Stats();
+        if (!item.hasItemMeta()) {
+            return VanillaEquipment.stats(item.getType());
         }
-        
         NBTItem nbtItem = new NBTItem(item);
-        
+        if (!hasStoredStats(nbtItem)) {
+            if (!item.getItemMeta().hasCustomModelData()) return VanillaEquipment.stats(item.getType());
+            // Pre-NBT VeilCore gear is identified by BOTH model and material. Never trust lore.
+            ItemStack upgraded = CustomItems.withLegacyStats(item);
+            if (upgraded == item) return new Stats();
+            nbtItem = new NBTItem(upgraded);
+        }
+        Stats stats = new Stats();
         // Read integer stats
         if (nbtItem.hasKey(HEALTH)) stats.health = nbtItem.getInteger(HEALTH);
         if (nbtItem.hasKey(ARMOR)) stats.armor = nbtItem.getInteger(ARMOR);
@@ -244,46 +285,43 @@ public class ItemStatData {
         if (nbtItem.hasKey(LURE_POTENCY)) stats.lurePotency = nbtItem.getInteger(LURE_POTENCY);
         
         // Read double stats
-        if (nbtItem.hasKey(HEALTH_REGEN)) stats.healthRegen = nbtItem.getDouble(HEALTH_REGEN);
-        if (nbtItem.hasKey(ATTACK_SPEED)) stats.attackSpeed = nbtItem.getDouble(ATTACK_SPEED);
-        if (nbtItem.hasKey(ATTACK_RANGE)) stats.attackRange = nbtItem.getDouble(ATTACK_RANGE);
-        if (nbtItem.hasKey(SIZE)) stats.size = nbtItem.getDouble(SIZE);
-        if (nbtItem.hasKey(LIFE_STEAL)) stats.lifeSteal = nbtItem.getDouble(LIFE_STEAL);
-        if (nbtItem.hasKey(CRIT_CHANCE)) stats.critChance = nbtItem.getDouble(CRIT_CHANCE);
-        if (nbtItem.hasKey(CRIT_DAMAGE)) stats.critDamage = nbtItem.getDouble(CRIT_DAMAGE);
-        if (nbtItem.hasKey(OMNIVAMP)) stats.omnivamp = nbtItem.getDouble(OMNIVAMP);
-        if (nbtItem.hasKey(MINING_FORTUNE)) stats.miningFortune = nbtItem.getDouble(MINING_FORTUNE);
-        if (nbtItem.hasKey(MINING_SPEED)) stats.miningSpeed = nbtItem.getDouble(MINING_SPEED);
-        if (nbtItem.hasKey(BUILD_RANGE)) stats.buildRange = nbtItem.getDouble(BUILD_RANGE);
-        if (nbtItem.hasKey(FISHING_FORTUNE)) stats.fishingFortune = nbtItem.getDouble(FISHING_FORTUNE);
-        if (nbtItem.hasKey(FISHING_RESILIENCE)) stats.fishingResilience = nbtItem.getDouble(FISHING_RESILIENCE);
-        if (nbtItem.hasKey(FISHING_FOCUS)) stats.fishingFocus = nbtItem.getDouble(FISHING_FOCUS);
-        if (nbtItem.hasKey(FISHING_PRECISION)) stats.fishingPrecision = nbtItem.getDouble(FISHING_PRECISION);
-        if (nbtItem.hasKey(SEA_MONSTER_AFFINITY)) stats.seaMonsterAffinity = nbtItem.getDouble(SEA_MONSTER_AFFINITY);
-        if (nbtItem.hasKey(TREASURE_SENSE)) stats.treasureSense = nbtItem.getDouble(TREASURE_SENSE);
+        if (nbtItem.hasKey(HEALTH_REGEN)) stats.healthRegen = finite(nbtItem.getDouble(HEALTH_REGEN));
+        if (nbtItem.hasKey(ATTACK_SPEED)) stats.attackSpeed = finite(nbtItem.getDouble(ATTACK_SPEED));
+        if (nbtItem.hasKey(ATTACK_RANGE)) stats.attackRange = finite(nbtItem.getDouble(ATTACK_RANGE));
+        if (nbtItem.hasKey(SIZE)) stats.size = finite(nbtItem.getDouble(SIZE));
+        if (nbtItem.hasKey(LIFE_STEAL)) stats.lifeSteal = finite(nbtItem.getDouble(LIFE_STEAL));
+        if (nbtItem.hasKey(CRIT_CHANCE)) stats.critChance = finite(nbtItem.getDouble(CRIT_CHANCE));
+        if (nbtItem.hasKey(CRIT_DAMAGE)) stats.critDamage = finite(nbtItem.getDouble(CRIT_DAMAGE));
+        if (nbtItem.hasKey(OMNIVAMP)) stats.omnivamp = finite(nbtItem.getDouble(OMNIVAMP));
+        if (nbtItem.hasKey(MINING_FORTUNE)) stats.miningFortune = finite(nbtItem.getDouble(MINING_FORTUNE));
+        if (nbtItem.hasKey(FARMING_FORTUNE)) stats.farmingFortune = finite(nbtItem.getDouble(FARMING_FORTUNE));
+        if (nbtItem.hasKey(MINING_SPEED)) stats.miningSpeed = finite(nbtItem.getDouble(MINING_SPEED));
+        if (nbtItem.hasKey(BUILD_RANGE)) stats.buildRange = finite(nbtItem.getDouble(BUILD_RANGE));
+        if (nbtItem.hasKey(FISHING_FORTUNE)) stats.fishingFortune = finite(nbtItem.getDouble(FISHING_FORTUNE));
+        if (nbtItem.hasKey(FISHING_RESILIENCE)) stats.fishingResilience = finite(nbtItem.getDouble(FISHING_RESILIENCE));
+        if (nbtItem.hasKey(FISHING_FOCUS)) stats.fishingFocus = finite(nbtItem.getDouble(FISHING_FOCUS));
+        if (nbtItem.hasKey(FISHING_PRECISION)) stats.fishingPrecision = finite(nbtItem.getDouble(FISHING_PRECISION));
+        if (nbtItem.hasKey(SEA_MONSTER_AFFINITY)) stats.seaMonsterAffinity = finite(nbtItem.getDouble(SEA_MONSTER_AFFINITY));
+        if (nbtItem.hasKey(TREASURE_SENSE)) stats.treasureSense = finite(nbtItem.getDouble(TREASURE_SENSE));
         
         return stats;
     }
     
-    /**
-     * Check if an item has any stat data
-     */
+    private static double finite(double value) {
+        return Double.isFinite(value) ? value : 0;
+    }
+
     public static boolean hasStats(ItemStack item) {
-        if (item == null || item.getType() == org.bukkit.Material.AIR) {
-            return false;
-        }
-        
-        NBTItem nbtItem = new NBTItem(item);
-        
-        // Check if any stat key exists
-        return nbtItem.hasKey(HEALTH) || nbtItem.hasKey(ARMOR) || nbtItem.hasKey(MAGIC_RESIST) ||
-               nbtItem.hasKey(PHYSICAL_DAMAGE) || nbtItem.hasKey(RANGED_DAMAGE) || nbtItem.hasKey(MAGIC_DAMAGE) ||
-               nbtItem.hasKey(MANA) || nbtItem.hasKey(COOLDOWN_REDUCTION) || nbtItem.hasKey(HEALTH_REGEN) ||
-               nbtItem.hasKey(ATTACK_SPEED) || nbtItem.hasKey(ATTACK_RANGE) || nbtItem.hasKey(SIZE) ||
-               nbtItem.hasKey(LIFE_STEAL) || nbtItem.hasKey(CRIT_CHANCE) || nbtItem.hasKey(CRIT_DAMAGE) ||
-               nbtItem.hasKey(OMNIVAMP) || nbtItem.hasKey(MINING_FORTUNE) || nbtItem.hasKey(MINING_SPEED) ||
-               nbtItem.hasKey(BUILD_RANGE) || nbtItem.hasKey(LURE_POTENCY) || nbtItem.hasKey(FISHING_FORTUNE) ||
-               nbtItem.hasKey(FISHING_RESILIENCE) || nbtItem.hasKey(FISHING_FOCUS) || nbtItem.hasKey(FISHING_PRECISION) ||
-               nbtItem.hasKey(SEA_MONSTER_AFFINITY) || nbtItem.hasKey(TREASURE_SENSE);
+        if (item == null || item.getType().isAir()) return false;
+        if (VanillaEquipment.supports(item.getType()) && !item.getItemMeta().hasCustomModelData()) return true;
+        return item.hasItemMeta() && (hasStoredStats(item) || CustomItems.withLegacyStats(item) != item);
+    }
+
+    static boolean hasStoredStats(ItemStack item) {
+        return item.hasItemMeta() && hasStoredStats(new NBTItem(item));
+    }
+
+    private static boolean hasStoredStats(NBTItem nbtItem) {
+        return nbtItem.getKeys().stream().anyMatch(key -> key.startsWith(NBT_PREFIX));
     }
 }

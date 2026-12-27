@@ -45,6 +45,7 @@ public class PassiveNPC extends BaseNPC {
     @Override
     public NPC spawn(Location location, String skin) {
         this.npc = NPCManager.getInstance().createNPC(id, name, location, skin, true);
+        NPCManager.getInstance().registerInteractionHandler(id, this);
         
         // Make it vulnerable to attack
         if (npc.isSpawned()) {
@@ -190,7 +191,7 @@ public class PassiveNPC extends BaseNPC {
                         Location npcLoc = npc.getEntity().getLocation();
                         Location runTo = npcLoc.clone().add(direction.clone().multiply(10));
                         
-                        // Use Citizens pathfinding
+                        // Use VeilCoreNPC pathfinding
                         npc.getNavigator().getLocalParameters().speedModifier(1.5f);
                         npc.getNavigator().setTarget(runTo);
                     }
@@ -294,7 +295,7 @@ public class PassiveNPC extends BaseNPC {
                         Location npcLoc = npc.getEntity().getLocation();
                         Location runTo = npcLoc.clone().add(direction.clone().multiply(10));
                         
-                        // Use Citizens pathfinding with slightly faster speed due to magical fright
+                        // Flee slightly faster after magical damage.
                         npc.getNavigator().getLocalParameters().speedModifier(1.6f); // Slightly faster than normal flee
                         npc.getNavigator().setTarget(runTo);
                     }

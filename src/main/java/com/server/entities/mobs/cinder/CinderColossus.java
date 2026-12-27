@@ -286,6 +286,7 @@ public class CinderColossus extends CustomMob implements Listener {
             if (distanceSquared > SLAM_RADIUS_SQUARED) continue;
 
             double falloff = 1.0 - 0.5 * Math.sqrt(distanceSquared) / SLAM_RADIUS;
+            com.server.events.DeathMessageManager.tagAttack(target, "Cinder Colossus", "Cinder Slam");
             double healthBefore = target.getHealth() + target.getAbsorptionAmount();
             target.damage(baseDamage * falloff, caster);
             if (target.isDead() || target.getHealth() + target.getAbsorptionAmount() >= healthBefore) continue;

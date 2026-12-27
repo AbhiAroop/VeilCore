@@ -244,13 +244,7 @@ public class AbilityManager {
             return;
         }
 
-        // Check if it's a Citizens NPC
-        net.citizensnpcs.api.npc.NPC npc = null;
-        try {
-            npc = net.citizensnpcs.api.CitizensAPI.getNPCRegistry().getNPC(target);
-        } catch (Exception e) {
-            // Not a Citizens NPC or Citizens API not available
-        }
+        NPC npc = NPCManager.getInstance().getNPCRegistry().getNPC(target);
         
         if (npc != null) {
             // Get the NPC ID to find its handler
@@ -706,7 +700,7 @@ public class AbilityManager {
                         world.spawnParticle(Particle.SOUL, targetLoc, 10, 0.3, 0.3, 0.3, 0.05);
                         
                         // Healing from blood harvest - only apply if the target isn't an NPC
-                        if (!(net.citizensnpcs.api.CitizensAPI.getNPCRegistry().isNPC(target))) {
+                        if (!NPCManager.getInstance().getNPCRegistry().isNPC(target)) {
                             double healthSteal = finalDamage * 0.3; // 30% lifesteal
                             double currentPlayerHealth = player.getHealth();
                             double maxPlayerHealth = player.getAttribute(Attribute.MAX_HEALTH).getValue();

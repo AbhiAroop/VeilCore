@@ -58,7 +58,6 @@ import com.server.entities.CustomEntityManager;
 import com.server.entities.npc.NPCManager;
 import com.server.entities.npc.dialogue.DialogueManager;
 import com.server.events.AbilityListener;
-import com.server.events.AutoItemEnhancementListener;
 import com.server.events.AutoRespawnListener;
 import com.server.events.CombatListener;
 import com.server.events.CustomMobListener;
@@ -126,6 +125,9 @@ public class Main extends JavaPlugin {
             return;
         }
 
+        // Merge crop resource pack assets into VeilCoreModels' generated pack
+        new com.server.resourcepack.ResourcePackMerger(this).mergeAndRepack();
+
         // Schedule a delayed check for VeilCoreModels API initialization
         getServer().getScheduler().runTaskLater(this, () -> {
             com.veilcoremodels.api.VeilCoreModelsAPI api = getServer().getServicesManager().load(com.veilcoremodels.api.VeilCoreModelsAPI.class);
@@ -155,10 +157,9 @@ public class Main extends JavaPlugin {
         // Initialize health regeneration manager
         healthRegenerationManager = new HealthRegenerationManager(this);
         
-        // Initialize the stat scan manager FIRST before RangedCombatManager
+        // Register equipment changes before combat consumers.
         statScanManager = new StatScanManager(this);
 
-        // Initialize RangedCombatManager AFTER StatScanManager
         rangedCombatManager = new RangedCombatManager(this);
 
         // Initialize custom entity manager
@@ -246,6 +247,7 @@ public class Main extends JavaPlugin {
         java.util.List<org.bukkit.entity.Player> playersToKick = new java.util.ArrayList<>(getServer().getOnlinePlayers());
         for (org.bukkit.entity.Player player : playersToKick) {
             try {
+                if (statScanManager != null) statScanManager.stopScanning(player);
                 player.kick(net.kyori.adventure.text.Component.text("Server is reloading. Please reconnect!")
                     .color(net.kyori.adventure.text.format.NamedTextColor.YELLOW));
                 getLogger().info("Kicked player: " + player.getName());
@@ -321,7 +323,7 @@ public class Main extends JavaPlugin {
         this.getServer().getPluginManager().registerEvents(new com.server.listeners.ServerReloadListener(this), this);
         
         this.getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
-        this.getServer().getPluginManager().registerEvents(new AutoItemEnhancementListener(this), this);
+        this.getServer().getPluginManager().registerEvents(statScanManager, this);
         this.getServer().getPluginManager().registerEvents(new CombatListener(this), this);
         this.getServer().getPluginManager().registerEvents(mobDisplayManager, this);
         this.getServer().getPluginManager().registerEvents(damageIndicatorManager, this);

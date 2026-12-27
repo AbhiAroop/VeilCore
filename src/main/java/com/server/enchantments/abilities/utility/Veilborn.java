@@ -40,7 +40,7 @@ import com.server.profiles.ProfileManager;
  */
 public class Veilborn extends CustomEnchantment {
     
-    private static final String VEILBORN_MODIFIER = "veilcore.veilborn.movement_speed";
+    private static final org.bukkit.NamespacedKey VEILBORN_MODIFIER = new org.bukkit.NamespacedKey("veilcore", "veilborn/speed");
     
     // Double-tap sneak detection
     private static class SneakData {
@@ -197,73 +197,52 @@ public class Veilborn extends CustomEnchantment {
      * Apply movement speed attribute bonus
      */
     private void applyMovementSpeedAttribute(Player player, double speedBonus, int duration) {
-        try {
-            AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
-            if (movementSpeed == null) return;
-            
-            // Remove existing Veilborn modifier
-            for (AttributeModifier mod : movementSpeed.getModifiers()) {
-                if (mod.getName().equals(VEILBORN_MODIFIER)) {
-                    movementSpeed.removeModifier(mod);
+        AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (movementSpeed == null) return;
+        movementSpeed.removeModifier(VEILBORN_MODIFIER);
+        movementSpeed.addTransientModifier(new AttributeModifier(VEILBORN_MODIFIER, speedBonus,
+                AttributeModifier.Operation.ADD_NUMBER));
+
+        // Schedule removal after duration
+        UUID playerId = player.getUniqueId();
+        SneakData sneakData = playerSneaks.get(playerId);
+
+        // Cancel existing speed task
+        if (sneakData != null && sneakData.speedTask != null) {
+            sneakData.speedTask.cancel();
+        }
+
+        // Create new speed removal task
+        BukkitRunnable speedTask = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (player.isOnline()) {
+                    removeMovementSpeedAttribute(player);
                 }
             }
-            
-            // Add new modifier
-            AttributeModifier modifier = new AttributeModifier(
-                UUID.randomUUID(),
-                VEILBORN_MODIFIER,
-                speedBonus,
-                AttributeModifier.Operation.ADD_NUMBER
-            );
-            movementSpeed.addModifier(modifier);
-            
-            // Schedule removal after duration
-            UUID playerId = player.getUniqueId();
-            SneakData sneakData = playerSneaks.get(playerId);
-            
-            // Cancel existing speed task
-            if (sneakData != null && sneakData.speedTask != null) {
-                sneakData.speedTask.cancel();
-            }
-            
-            // Create new speed removal task
-            BukkitRunnable speedTask = new BukkitRunnable() {
-                @Override
-                public void run() {
-                    if (player.isOnline()) {
-                        removeMovementSpeedAttribute(player);
-                    }
-                }
-            };
-            
-            speedTask.runTaskLater(Main.getInstance(), duration);
-            
-            if (sneakData != null) {
-                sneakData.speedTask = speedTask;
-            }
-        } catch (Exception e) {
-            // Silent fail
+        };
+
+        speedTask.runTaskLater(Main.getInstance(), duration);
+
+        if (sneakData != null) {
+            sneakData.speedTask = speedTask;
         }
     }
-    
-    /**
-     * Remove movement speed attribute modifier
-     */
-    private void removeMovementSpeedAttribute(Player player) {
-        try {
-            AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
-            if (movementSpeed == null) return;
-            
-            for (AttributeModifier mod : movementSpeed.getModifiers()) {
-                if (mod.getName().equals(VEILBORN_MODIFIER)) {
-                    movementSpeed.removeModifier(mod);
-                }
-            }
-        } catch (Exception e) {
-            // Silent fail
-        }
+
+    private static void removeMovementSpeedAttribute(Player player) {
+        AttributeInstance speed = player.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speed != null) speed.removeModifier(VEILBORN_MODIFIER);
     }
-    
+
+    public static void clear(Player player) {
+        SneakData data = playerSneaks.remove(player.getUniqueId());
+        if (data != null) {
+            if (data.speedTask != null) data.speedTask.cancel();
+            if (data.particleTask != null) data.particleTask.cancel();
+        }
+        removeMovementSpeedAttribute(player);
+    }
+
     /**
      * Create continuous shadow particle effect while invisible
      */

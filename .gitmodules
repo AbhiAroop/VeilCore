@@ -1,0 +1,3 @@
+[submodule "VeilCoreNPC"]
+	path = VeilCoreNPC
+	url = https://github.com/AbhiAroop/VeilCoreNPC.git

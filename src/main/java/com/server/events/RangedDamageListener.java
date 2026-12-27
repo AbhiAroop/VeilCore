@@ -74,7 +74,7 @@ public class RangedDamageListener implements Listener {
     /**
      * Handle damage from arrows and other projectiles
      */
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onProjectileHit(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Projectile)) return;
         
@@ -91,13 +91,18 @@ public class RangedDamageListener implements Listener {
         if (profile == null) return;
         
         // Use ranged damage instead of physical damage for projectiles
-        double baseDamage = profile.getStats().getRangedDamage();
+        var shot = plugin.getRangedCombatManager().getShot(projectile);
+        if (shot != null && (shot.profile() != profile || !shooter.isOnline())) {
+            event.setCancelled(true);
+            return;
+        }
+        double baseDamage = shot == null ? profile.getStats().getRangedDamage() : shot.damage();
         
         // CRITICAL HIT SYSTEM for ranged attacks
         boolean isCritical = false;
-        double critChance = profile.getStats().getCriticalChance();
+        double critChance = shot == null ? profile.getStats().getCriticalChance() : shot.critChance();
         if (Math.random() < critChance) {
-            double critDamage = profile.getStats().getCriticalDamage();
+            double critDamage = shot == null ? profile.getStats().getCriticalDamage() : shot.critDamage();
             baseDamage *= critDamage;
             isCritical = true;
             
@@ -142,7 +147,7 @@ public class RangedDamageListener implements Listener {
         }
         
         // Apply lifesteal for ranged attacks
-        applyRangedLifesteal(shooter, profile, finalDamage);
+        applyRangedLifesteal(shooter, profile, finalDamage, shot == null ? profile.getStats().getLifeSteal() : shot.lifeSteal());
     }
 
     /**
@@ -176,9 +181,8 @@ public class RangedDamageListener implements Listener {
     /**
      * Apply lifesteal for ranged attacks
      */
-    private void applyRangedLifesteal(Player shooter, PlayerProfile profile, double damage) {
-        double lifeStealPercent = profile.getStats().getLifeSteal();
-        if (lifeStealPercent <= 0) return;
+    private void applyRangedLifesteal(Player shooter, PlayerProfile profile, double damage, double lifeStealPercent) {
+        if (shooter.isDead() || lifeStealPercent <= 0) return;
         
         double healAmount = damage * (lifeStealPercent / 100.0);
         double currentHealth = shooter.getHealth();

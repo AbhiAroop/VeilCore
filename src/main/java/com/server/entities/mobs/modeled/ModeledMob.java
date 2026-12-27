@@ -326,9 +326,11 @@ final class ModeledMob extends CustomMob {
             }
 
             double damage = stats.getPhysicalDamage() * ability.multiplier() / ability.impacts().size();
+            String prettyAbility = com.server.events.DeathMessageManager.prettifyAbility(ability.animation());
             double radius = volume.radius();
             for (LivingEntity target : center.getWorld().getNearbyLivingEntities(center, radius + 1, 3, radius + 1)) {
                 if (!canHit(target) || !volume.contains(target.getLocation(), reach) || !mob.hasLineOfSight(target)) continue;
+                com.server.events.DeathMessageManager.tagAttack(target, name, prettyAbility);
                 double before = target.getHealth() + target.getAbsorptionAmount();
                 target.damage(damage, mob);
                 if (!target.isDead() && target.getHealth() + target.getAbsorptionAmount() < before) {

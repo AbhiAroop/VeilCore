@@ -96,6 +96,7 @@ public class HealthRegenerationManager {
      * Apply health regeneration based on player stats
      */
     private void applyHealthRegeneration(Player player, PlayerStats stats) {
+            if (player.isDead() || player.getHealth() <= 0) return;
             // Only apply if player is not at full health
             double maxHealth = player.getAttribute(Attribute.MAX_HEALTH).getValue();
             double currentHealth = player.getHealth();
@@ -119,6 +120,7 @@ public class HealthRegenerationManager {
                     
                     // Apply the health change
                     player.setHealth(newHealth);
+                    stats.setCurrentHealth(player.getHealth());
                     
                     // Keep the fractional part in the accumulator
                     accumulator -= healthToApply;

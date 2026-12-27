@@ -16,10 +16,9 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 
 import com.server.Main;
+import com.server.entities.npc.NPCManager;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
-
-import net.citizensnpcs.api.CitizensAPI;
 
 public class DamageIndicatorManager implements Listener {
     private final Main plugin;
@@ -41,7 +40,7 @@ public class DamageIndicatorManager implements Listener {
         // CRITICAL FIX: Check if this is damage from an NPC with a custom damage amount
         if (entity instanceof Player && entity.hasMetadata("npc_true_damage") && 
                 event instanceof EntityDamageByEntityEvent &&
-                CitizensAPI.getNPCRegistry().isNPC(((EntityDamageByEntityEvent) event).getDamager())) {
+                NPCManager.getInstance().getNPCRegistry().isNPC(((EntityDamageByEntityEvent) event).getDamager())) {
             
             // Use the true damage value from metadata instead of the event damage
             double trueDamage = entity.getMetadata("npc_true_damage").get(0).asDouble();

@@ -25,7 +25,6 @@ import com.server.entities.npc.types.PassiveNPC;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 
-import net.citizensnpcs.api.CitizensAPI;
 import net.citizensnpcs.api.npc.NPC;
 
 /**
@@ -95,14 +94,10 @@ public class NPCDamageListener implements Listener {
 
         Entity target = event.getEntity();
         
-        // Check if the damaged entity is an NPC
-        if (!CitizensAPI.getNPCRegistry().isNPC(target)) {
-            return;
-        }
-        
-        // Get the NPC
-        NPC npc = CitizensAPI.getNPCRegistry().getNPC(target);
-        if (npc == null) {
+        // Leave ordinary /npc characters to VeilCoreNPC's protection and damage traits.
+        NPCManager manager = NPCManager.getInstance();
+        NPC npc = manager.getNPCRegistry().getNPC(target);
+        if (npc == null || manager.getNPCByUUID(npc.getUniqueId()) != npc) {
             return;
         }
         
@@ -145,11 +140,8 @@ public class NPCDamageListener implements Listener {
         // Record this damage time
         lastDamageTimeMap.put(npcUUID, currentTime);
         
-        // CRITICAL: Allow actual damage to go through for Citizens to handle the red damage effect
+        // Allow the vanilla damage event to produce the red hit flash.
         double originalDamage = event.getDamage();
-        
-        // Don't modify the damage - let Citizens handle it naturally
-        // This is key for getting the red flash effect
         
         // Get current health and entity
         LivingEntity livingEntity = null;

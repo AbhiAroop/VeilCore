@@ -70,7 +70,7 @@ public abstract class BaseNPC implements NPCInteractionHandler {
     }
     
     /**
-     * Get the Citizens NPC object
+     * Get the VeilCoreNPC character
      * 
      * @return The NPC
      */
@@ -99,26 +99,6 @@ public abstract class BaseNPC implements NPCInteractionHandler {
         }
     }
 
-    /**
-     * Set the Citizens NPC object directly
-     * Used when creating NPCs with specific entity types
-     * 
-     * @param npc The Citizens NPC
-     */
-    public void setNPC(NPC npc) {
-        this.npc = npc;
-    }
-
-    /**
-     * Called after the NPC is set to complete initialization
-     */
-    public void finalizeSpawn() {
-        applyBaseMetadata();
-        
-        // Create custom nameplate
-        NPCManager.getInstance().createHologramNameplate(npc, name, stats.getMaxHealth(), stats.getMaxHealth());
-    }
-    
     /**
      * Check if this NPC is spawned
      * 

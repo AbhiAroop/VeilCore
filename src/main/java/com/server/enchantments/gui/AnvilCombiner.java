@@ -234,12 +234,6 @@ public class AnvilCombiner {
         ItemStack result = item1.clone();
         result.setAmount(1);
         
-        // Store original metadata before clearing enchantments
-        ItemMeta originalMeta = result.getItemMeta();
-        String displayName = (originalMeta != null && originalMeta.hasDisplayName()) ? originalMeta.getDisplayName() : null;
-        List<String> baseLore = extractBaseLore(originalMeta); // Extract only non-enchantment lore
-        Integer customModelData = (originalMeta != null && originalMeta.hasCustomModelData()) ? originalMeta.getCustomModelData() : null;
-        
         // Clear existing enchantments
         EnchantmentData.clearEnchantments(result);
         
@@ -321,27 +315,9 @@ public class AnvilCombiner {
             }
         }
         
-        // Restore original item metadata (name, lore, custom model data)
-        ItemMeta finalMeta = result.getItemMeta();
-        if (finalMeta != null) {
-            if (displayName != null) {
-                finalMeta.setDisplayName(displayName);
-            }
-            if (customModelData != null) {
-                finalMeta.setCustomModelData(customModelData);
-            }
-            // Restore base lore (non-enchantment lore)
-            // The enchantment lore is already added by addEnchantmentToItem -> updateItemLore
-            if (baseLore != null && !baseLore.isEmpty()) {
-                List<String> currentLore = finalMeta.hasLore() ? new ArrayList<>(finalMeta.getLore()) : new ArrayList<>();
-                // Prepend base lore before enchantment lore
-                List<String> combinedLore = new ArrayList<>(baseLore);
-                combinedLore.addAll(currentLore);
-                finalMeta.setLore(combinedLore);
-            }
-            result.setItemMeta(finalMeta);
-        }
-        
+        // The cloned stack already contains the original components. Replace only the enchantment section.
+        EnchantmentData.updateItemLore(result);
+
         // Calculate cost based on number of enchantments
         int totalEnchants = mergedEnchants.size();
         int xpCost = BASE_XP_COST * totalEnchants;
@@ -861,55 +837,6 @@ public class AnvilCombiner {
         tome.setItemMeta(meta);
         
         return tome;
-    }
-    
-    /**
-     * Extracts only the base lore (non-enchantment lore) from an item's metadata.
-     * This removes the enchantment section to avoid duplication when re-applying enchantments.
-     */
-    private static List<String> extractBaseLore(ItemMeta meta) {
-        if (meta == null || !meta.hasLore()) {
-            return null;
-        }
-        
-        List<String> lore = meta.getLore();
-        if (lore == null || lore.isEmpty()) {
-            return null;
-        }
-        
-        List<String> baseLore = new ArrayList<>();
-        
-        // Find where the enchantment section starts
-        // Look for the specific enchantment header format: "§m          §r §6⚔ Enchantments §r§m          §r"
-        int enchantSectionStart = -1;
-        
-        for (int i = 0; i < lore.size(); i++) {
-            String line = lore.get(i);
-            String stripped = ChatColor.stripColor(line);
-            
-            // Find enchantment header - look for "Enchantments" with decorative formatting
-            if (stripped != null && stripped.contains("Enchantments") && line.contains("§m")) {
-                // Check if there's an empty line before this header
-                if (i > 0 && lore.get(i - 1).trim().isEmpty()) {
-                    enchantSectionStart = i - 1; // Include the empty line before header
-                } else {
-                    enchantSectionStart = i; // Start from the header itself
-                }
-                break;
-            }
-        }
-        
-        // If we found the enchantment section, only keep the lore before it
-        if (enchantSectionStart >= 0) {
-            for (int i = 0; i < enchantSectionStart; i++) {
-                baseLore.add(lore.get(i));
-            }
-        } else {
-            // No enchantment section found, keep all lore
-            baseLore.addAll(lore);
-        }
-        
-        return baseLore.isEmpty() ? null : baseLore;
     }
     
     /**

@@ -29,7 +29,6 @@ import com.server.display.DamageIndicatorManager;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 
-import net.citizensnpcs.api.CitizensAPI;
 import net.citizensnpcs.api.npc.NPC;
 import net.citizensnpcs.trait.LookClose;
 
@@ -94,7 +93,7 @@ public class CombatHandler {
         }
         
         // Check if the NPC is spawned and has a valid entity
-        NPC npc = CitizensAPI.getNPCRegistry().getByUniqueId(npcId);
+        NPC npc = NPCManager.getInstance().getNPCRegistry().getByUniqueId(npcId);
         if (npc != null && npc.isSpawned()) {
             // Store stats in entity metadata for persistence
             npc.getEntity().setMetadata("max_health", new FixedMetadataValue(plugin, stats.getMaxHealth()));
@@ -122,7 +121,7 @@ public class CombatHandler {
         }
         
         // Try to get stats from metadata
-        NPC npc = CitizensAPI.getNPCRegistry().getByUniqueId(npcId);
+        NPC npc = NPCManager.getInstance().getNPCRegistry().getByUniqueId(npcId);
         if (npc != null && npc.isSpawned()) {
             NPCStats stats = new NPCStats();
             
@@ -487,7 +486,7 @@ public class CombatHandler {
         if ((bestTarget == null || targetsNPCs) && targetsNPCs) {
             List<Entity> nearbyEntities = npc.getEntity().getNearbyEntities(maxRange, maxRange, maxRange);
             for (Entity entity : nearbyEntities) {
-                if (!isValidCombatTarget(npc, entity) || !(CitizensAPI.getNPCRegistry().isNPC(entity))) {
+                if (!isValidCombatTarget(npc, entity) || !(NPCManager.getInstance().getNPCRegistry().isNPC(entity))) {
                     continue;
                 }
                 
@@ -996,7 +995,7 @@ public class CombatHandler {
         
         // Then check for NPC targets if no player was found or if very close
         if ((bestTarget == null || closestDistance > 5.0) && targetsNPCs) {
-            for (NPC otherNpc : CitizensAPI.getNPCRegistry()) {
+            for (NPC otherNpc : NPCManager.getInstance().getNPCRegistry()) {
                 // Skip self and invalid targets
                 if (otherNpc.equals(npc) || !otherNpc.isSpawned() || !isValidCombatTarget(npc, otherNpc.getEntity())) 
                     continue;
@@ -1106,9 +1105,9 @@ public class CombatHandler {
         }
         
         // Check if entity is an NPC
-        if (CitizensAPI.getNPCRegistry().isNPC(entity)) {
+        if (NPCManager.getInstance().getNPCRegistry().isNPC(entity)) {
             // Don't target ourselves
-            if (npc.getId() == CitizensAPI.getNPCRegistry().getNPC(entity).getId()) {
+            if (npc.getId() == NPCManager.getInstance().getNPCRegistry().getNPC(entity).getId()) {
                 return false;
             }
             
@@ -1221,10 +1220,10 @@ public class CombatHandler {
                 }
                 
                 // CRITICAL FIX: First check if target is an NPC, before checking if it's a Player
-                // This is important because NPCs in Citizens can also be instances of Player
-                if (CitizensAPI.getNPCRegistry().isNPC(target)) {
+                // This is important because NPCs in VeilCoreNPC can also be instances of Player
+                if (NPCManager.getInstance().getNPCRegistry().isNPC(target)) {
                     // Apply damage to the NPC
-                    NPC targetNPC = CitizensAPI.getNPCRegistry().getNPC(target);
+                    NPC targetNPC = NPCManager.getInstance().getNPCRegistry().getNPC(target);
                     if (targetNPC != null && targetNPC.isSpawned()) {
                         // Apply damage to the NPC
                         plugin.debugLog(DebugSystem.NPC,"🔸 DAMAGE NPC: " + npc.getName() + 
@@ -1479,7 +1478,7 @@ public class CombatHandler {
      * @param target The target entity
      */
     public void setCurrentTarget(UUID npcId, Entity target) {
-        if (target != null && isValidCombatTarget(CitizensAPI.getNPCRegistry().getByUniqueId(npcId), target)) {
+        if (target != null && isValidCombatTarget(NPCManager.getInstance().getNPCRegistry().getByUniqueId(npcId), target)) {
             currentTargets.put(npcId, target);
         }
     }
@@ -1651,7 +1650,7 @@ public class CombatHandler {
         npcHealth.put(npcId, health);
         
         // Also update the NPC's metadata if it exists
-        for (NPC npc : CitizensAPI.getNPCRegistry()) {
+        for (NPC npc : NPCManager.getInstance().getNPCRegistry()) {
             if (npc.getUniqueId().equals(npcId) && npc.isSpawned()) {
                 npc.getEntity().setMetadata("current_health", new FixedMetadataValue(plugin, health));
                 // Update nameplate too

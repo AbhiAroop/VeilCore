@@ -121,7 +121,7 @@ public class HostileNPC extends CombatNPC {
                         false  // Hide particles
                     ));
                     
-                    // Set the run speed multiplier in Citizens
+                    // Set the run speed multiplier in VeilCoreNPC
                     if (npc.getNavigator().isNavigating()) {
                         npc.getNavigator().getLocalParameters().speedModifier(2.0f);
                     }

@@ -117,10 +117,10 @@ public class HollowEdge extends CustomEnchantment {
         player.setHealth(newHealth);
         
         // Restore mana
-        int currentMana = profile.getStats().getTotalMana();
-        int maxMana = profile.getStats().getMana();
+        int currentMana = profile.getStats().getMana();
+        int maxMana = profile.getStats().getTotalMana();
         int newMana = Math.min(currentMana + (int)manaRestore, maxMana);
-        profile.getStats().setTotalMana(newMana);
+        profile.getStats().setMana(newMana);
         
         // Visual and sound effects
         createDrainEffect(killedEntity.getLocation(), player.getLocation());

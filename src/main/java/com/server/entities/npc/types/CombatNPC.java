@@ -1,7 +1,6 @@
 package com.server.entities.npc.types;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.bukkit.Location;
@@ -193,12 +192,12 @@ public class CombatNPC extends BaseNPC {
                 
                 // Also process lore if available (for items without specific model data handling)
                 if (item.hasItemMeta() && item.getItemMeta().hasLore()) {
-                    List<String> lore = item.getItemMeta().getLore();
+                    var lore = item.getItemMeta().lore();
                     
                     // Process lore
-                    for (String line : lore) {
+                    for (var line : lore) {
                         // Strip color codes
-                        String cleanLine = line.replaceAll("§[0-9a-fA-Fk-oK-OrR]", "").trim();
+                        String cleanLine = com.server.items.EquipmentLore.statText(line);
                         
                         // Log for debugging
                         if (plugin.isDebugEnabled(DebugSystem.NPC)) {

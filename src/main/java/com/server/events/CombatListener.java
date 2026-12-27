@@ -297,6 +297,7 @@ public class CombatListener implements Listener {
                                     for (Entity nearby : entity.getNearbyEntities(5, 2, 5)) {
                                         if (nearby instanceof Player) {
                                             Player nearbyPlayer = (Player) nearby;
+                                            DeathMessageManager.tagAttack(nearbyPlayer, stats.getName(), "Ground Slam");
                                             nearbyPlayer.damage(stats.getPhysicalDamage() * 0.8, entity);
                                             nearbyPlayer.setVelocity(nearbyPlayer.getLocation().subtract(entity.getLocation()).toVector().normalize().multiply(1.2).setY(0.5));
                                         }
@@ -320,6 +321,7 @@ public class CombatListener implements Listener {
                                 
                                 // Check if player is hit
                                 if (player.getLocation().distance(entity.getLocation()) < 12) {
+                                    DeathMessageManager.tagAttack(player, stats.getName(), "Energy Beam");
                                     player.damage(stats.getPhysicalDamage() * 1.5, entity);
                                     player.getWorld().playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_HURT_FREEZE, 1.0f, 1.0f);
                                 }

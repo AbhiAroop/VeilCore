@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+import java.util.WeakHashMap;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -30,7 +30,7 @@ public class AdminStatsCommand implements TabExecutor {
     private final Main plugin;
     
     // Track original stat values for reset
-    private Map<UUID, Map<String, Object>> originalStats = new HashMap<>();
+    private final Map<PlayerStats, Map<String, Object>> originalStats = new WeakHashMap<>();
     
     // Define the available stats with their types and whether they're default values
     private static final Map<String, StatDefinition> availableStats = new HashMap<>();
@@ -157,11 +157,11 @@ public class AdminStatsCommand implements TabExecutor {
             StatDefinition statDef = availableStats.get(statName);
             
             // Store original value if not already tracked
-            if (!originalStats.containsKey(target.getUniqueId())) {
-                originalStats.put(target.getUniqueId(), new HashMap<>());
+            if (!originalStats.containsKey(stats)) {
+                originalStats.put(stats, new HashMap<>());
             }
             
-            Map<String, Object> playerOriginals = originalStats.get(target.getUniqueId());
+            Map<String, Object> playerOriginals = originalStats.get(stats);
             if (!playerOriginals.containsKey(statName)) {
                 // Store original value for potential reset
                 playerOriginals.put(statName, getDefaultStatValue(stats, statName));
@@ -176,6 +176,7 @@ public class AdminStatsCommand implements TabExecutor {
             } 
             else if (statDef.type == Double.class) {
                 double value = Double.parseDouble(args[2]);
+                if (!Double.isFinite(value)) throw new NumberFormatException();
                 setDefaultStatValue(stats, statName, value);
                 sender.sendMessage(ChatColor.GREEN + "Set " + target.getName() + "'s default " + 
                                   formatStatName(statName) + " to " + value);
@@ -206,13 +207,6 @@ public class AdminStatsCommand implements TabExecutor {
             return true;
         }
         
-        // Check if we have original values stored
-        if (!originalStats.containsKey(target.getUniqueId()) || 
-            originalStats.get(target.getUniqueId()).isEmpty()) {
-            sender.sendMessage(ChatColor.RED + "No modified stats to reset for " + target.getName());
-            return true;
-        }
-        
         // Get the profile
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(target.getUniqueId());
         if (activeSlot == null) {
@@ -228,8 +222,11 @@ public class AdminStatsCommand implements TabExecutor {
         
         PlayerStats stats = profile.getStats();
         
-        // Reset all stored stats
-        Map<String, Object> playerOriginals = originalStats.get(target.getUniqueId());
+        Map<String, Object> playerOriginals = originalStats.get(stats);
+        if (playerOriginals == null || playerOriginals.isEmpty()) {
+            sender.sendMessage(ChatColor.RED + "No modified stats on this profile.");
+            return true;
+        }
         for (Map.Entry<String, Object> entry : playerOriginals.entrySet()) {
             String statName = entry.getKey();
             Object originalValue = entry.getValue();
@@ -246,7 +243,7 @@ public class AdminStatsCommand implements TabExecutor {
         plugin.getStatScanManager().scanAndUpdatePlayerStats(target);
         
         // Clear stored values
-        originalStats.remove(target.getUniqueId());
+        originalStats.remove(stats);
         
         sender.sendMessage(ChatColor.GREEN + "Reset all modified stats for " + target.getName() + " to original default values.");
         return true;
@@ -366,122 +363,18 @@ public class AdminStatsCommand implements TabExecutor {
     private void resetStatToDefault(Player player, PlayerStats stats, String statName, CommandSender sender) {
         try {
             // Store current value if not already tracked
-            if (!originalStats.containsKey(player.getUniqueId())) {
-                originalStats.put(player.getUniqueId(), new HashMap<>());
+            if (!originalStats.containsKey(stats)) {
+                originalStats.put(stats, new HashMap<>());
             }
             
-            Map<String, Object> playerOriginals = originalStats.get(player.getUniqueId());
+            Map<String, Object> playerOriginals = originalStats.get(stats);
             if (!playerOriginals.containsKey(statName)) {
                 // Store original value for potential reset to original
                 playerOriginals.put(statName, getDefaultStatValue(stats, statName));
             }
             
-            // Reset to vanilla default value (not player's default)
-            switch (statName) {
-                case "health":
-                    setDefaultStatValue(stats, statName, 100);
-                    break;
-                case "armor":
-                    setDefaultStatValue(stats, statName, 0);
-                    break;
-                case "magicresist":
-                    setDefaultStatValue(stats, statName, 0);
-                    break;
-                case "physicaldamage":
-                    setDefaultStatValue(stats, statName, 5);
-                    break;
-                case "magicdamage":
-                    setDefaultStatValue(stats, statName, 5);
-                    break;
-                case "mana":
-                    setDefaultStatValue(stats, statName, 100);
-                    break;
-                case "speed":
-                    setDefaultStatValue(stats, statName, 0.1);
-                    break;
-                case "criticaldamage":
-                    setDefaultStatValue(stats, statName, 1.5);
-                    break;
-                case "criticalchance":
-                    setDefaultStatValue(stats, statName, 0.0);
-                    break;
-                case "burstdamage":
-                    setDefaultStatValue(stats, statName, 2.0);
-                    break;
-                case "burstchance":
-                    setDefaultStatValue(stats, statName, 0.01);
-                    break;
-                case "cooldownreduction":
-                    setDefaultStatValue(stats, statName, 0);
-                    break;
-                case "lifesteal":
-                    setDefaultStatValue(stats, statName, 0.0);
-                    break;
-                case "rangeddamage":
-                    setDefaultStatValue(stats, statName, 5);
-                    break;
-                case "attackspeed":
-                    setDefaultStatValue(stats, statName, 0.5);
-                    break;
-                case "omnivamp":
-                    setDefaultStatValue(stats, statName, 0.0);
-                    break;
-                case "healthregen":
-                    setDefaultStatValue(stats, statName, 0.3);
-                    break;
-                case "miningfortune":
-                    setDefaultStatValue(stats, statName, 1.0);
-                    break;
-                case "farmingfortune":
-                    setDefaultStatValue(stats, statName, 1.0);
-                    break;
-                case "lootingfortune":
-                    setDefaultStatValue(stats, statName, 1.0);
-                    break;
-                case "fishingfortune":
-                    setDefaultStatValue(stats, statName, 1.0);
-                    break;
-                case "lurepotency":
-                    setDefaultStatValue(stats, statName, 0);
-                    break;
-                case "fishingresilience":
-                    setDefaultStatValue(stats, statName, 0.0);
-                    break;
-                case "fishingfocus":
-                    setDefaultStatValue(stats, statName, 0.0);
-                    break;
-                case "fishingprecision":
-                    setDefaultStatValue(stats, statName, 0.0);
-                    break;
-                case "seamonsteraffinity":
-                    setDefaultStatValue(stats, statName, 0.0);
-                    break;
-                case "treasuresense":
-                    setDefaultStatValue(stats, statName, 0.0);
-                    break;
-                case "manaregen":
-                    setDefaultStatValue(stats, statName, 1);
-                    break;
-                case "luck":
-                    setDefaultStatValue(stats, statName, 0);
-                    break;
-                case "attackrange":
-                    setDefaultStatValue(stats, statName, 3.0);
-                    break;
-                case "size":
-                    setDefaultStatValue(stats, statName, 1.0);
-                    break;
-                case "miningspeed":
-                    setDefaultStatValue(stats, statName, 0.5);
-                    break;
-                case "buildrange":
-                    setDefaultStatValue(stats, statName, 5.0); 
-                    break;
-                default:
-                    sender.sendMessage(ChatColor.RED + "Unknown stat: " + statName);
-                    return;
-            }
-            
+            setDefaultStatValue(stats, statName, getDefaultStatValue(new PlayerStats(), statName));
+
             // Force a scan and update
             plugin.getStatScanManager().scanAndUpdatePlayerStats(player);
             
@@ -561,111 +454,6 @@ public class AdminStatsCommand implements TabExecutor {
             field.setAccessible(true);
             field.set(stats, value);
             
-            // We need to also update the current value to match the new default
-            // This ensures the stat is immediately updated
-            switch (statName) {
-                case "health":
-                    stats.setHealth((Integer)value);
-                    stats.setCurrentHealth(Math.min(stats.getCurrentHealth(), (Integer)value));
-                    break;
-                case "armor":
-                    stats.setArmor((Integer)value);
-                    break;
-                case "magicresist":
-                    stats.setMagicResist((Integer)value);
-                    break;
-                case "physicaldamage":
-                    stats.setPhysicalDamage((Integer)value);
-                    break;
-                case "magicdamage":
-                    stats.setMagicDamage((Integer)value);
-                    break;
-                case "mana":
-                    stats.setTotalMana((Integer)value);
-                    stats.setMana(Math.min(stats.getMana(), (Integer)value));
-                    break;
-                case "rangeddamage":
-                    stats.setRangedDamage((Integer)value);
-                    break;
-                case "speed":
-                    stats.setSpeed((Double)value);
-                    break;
-                case "criticaldamage":
-                    stats.setCriticalDamage((Double)value);
-                    break;
-                case "criticalchance":
-                    stats.setCriticalChance((Double)value);
-                    break;
-                case "burstdamage":
-                    stats.setBurstDamage((Double)value);
-                    break;
-                case "burstchance":
-                    stats.setBurstChance((Double)value);
-                    break;
-                case "cooldownreduction":
-                    stats.setCooldownReduction((Integer)value);
-                    break;
-                case "lifesteal":
-                    stats.setLifeSteal((Double)value);
-                    break;
-                case "attackspeed":
-                    stats.setAttackSpeed((Double)value);
-                    break;
-                case "omnivamp":
-                    stats.setOmnivamp((Double)value);
-                    break;
-                case "healthregen":
-                    stats.setHealthRegen((Double)value);
-                    break;
-                case "miningfortune":
-                    stats.setMiningFortune((Double)value);
-                    break;
-                case "farmingfortune":
-                    stats.setFarmingFortune((Double)value);
-                    break;
-                case "lootingfortune":
-                    stats.setLootingFortune((Double)value);
-                    break;
-                case "fishingfortune":
-                    stats.setFishingFortune((Double)value);
-                    break;
-                case "lurepotency":
-                    stats.setLurePotency((Integer)value);
-                    break;
-                case "fishingresilience":
-                    stats.setFishingResilience((Double)value);
-                    break;
-                case "fishingfocus":
-                    stats.setFishingFocus((Double)value);
-                    break;
-                case "fishingprecision":
-                    stats.setFishingPrecision((Double)value);
-                    break;
-                case "seamonsteraffinity":
-                    stats.setSeaMonsterAffinity((Double)value);
-                    break;
-                case "treasuresense":
-                    stats.setTreasureSense((Double)value);
-                    break;
-                case "manaregen":
-                    stats.setManaRegen((Integer)value);
-                    break;
-                case "luck":
-                    stats.setLuck((Integer)value);
-                    break;
-                case "attackrange":
-                    stats.setAttackRange((Double)value);
-                    break;
-                case "size":
-                    stats.setSize((Double)value);
-                    break;
-                case "miningspeed":
-                    stats.setMiningSpeed((Double)value);
-                    break;
-                case "buildrange":
-                    stats.setBuildRange((Double)value);
-                    break;
-            }
         } catch (Exception e) {
             plugin.debugLog(DebugSystem.STATS,"Error setting default stat field: " + e.getMessage());
             e.printStackTrace();

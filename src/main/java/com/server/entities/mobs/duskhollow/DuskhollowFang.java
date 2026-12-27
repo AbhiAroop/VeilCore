@@ -205,13 +205,14 @@ public class DuskhollowFang extends CustomMob {
                     if (!customDamageEvent.isCancelled()) {
                         // Apply the damage directly
                         double finalDamage = customDamageEvent.getFinalDamage();
+                        com.server.events.DeathMessageManager.tagAttack(player, "Duskhollow Fang", "Savage Bite");
                         player.damage(finalDamage);
-                        
+
                         // Ensure damage attribution - set the entity as the last damager
                         try {
                             // Use reflection to get access to CraftLivingEntity's setLastDamager method
                             Method setLastDamager = player.getClass().getDeclaredMethod(
-                                "setLastDamager", 
+                                "setLastDamager",
                                 org.bukkit.entity.Entity.class
                             );
                             setLastDamager.setAccessible(true);
@@ -220,7 +221,7 @@ public class DuskhollowFang extends CustomMob {
                             // If reflection fails, do a tiny amount of direct damage for attribution
                             player.damage(0.0, entity);
                         }
-                        
+
                         // Apply lifesteal
                         double healAmount = finalDamage * (BASE_LIFESTEAL_PERCENT / 100.0);
                         double newHealth = Math.min(entity.getHealth() + healAmount, stats.getMaxHealth());

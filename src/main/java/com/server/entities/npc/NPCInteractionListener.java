@@ -4,7 +4,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
+import net.citizensnpcs.api.event.CitizensPreReloadEvent;
 import net.citizensnpcs.api.event.NPCLeftClickEvent;
+import net.citizensnpcs.api.event.NPCRemoveEvent;
 import net.citizensnpcs.api.event.NPCRightClickEvent;
 import net.citizensnpcs.api.npc.NPC;
 
@@ -22,6 +24,17 @@ public class NPCInteractionListener implements Listener {
      */
     public NPCInteractionListener(NPCManager manager) {
         this.manager = manager;
+    }
+
+    @EventHandler
+    public void onRemove(NPCRemoveEvent event) {
+        manager.forgetNPC(event.getNPC());
+    }
+
+    @EventHandler
+    public void onRegistryReload(CitizensPreReloadEvent event) {
+        // Reload replaces all registry entries, including those with live RPG handlers.
+        manager.clearCharacters();
     }
     
     /**

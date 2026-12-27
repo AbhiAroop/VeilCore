@@ -70,7 +70,7 @@ public class GUIListener implements Listener {
                 handleMainMenuClick(event);
             }
             else if (title.equals(ProfileGUI.PROFILE_SELECTION_TITLE)) {
-                handleProfileSelection(event);
+                if (event.getClickedInventory() == event.getView().getTopInventory()) handleProfileSelection(event);
             }
         }
         
@@ -171,7 +171,6 @@ public class GUIListener implements Listener {
                         player.sendMessage(ChatColor.RED + "Failed to create profile. Please try again.");
                     }
                     
-                    // Close inventory to trigger the onInventoryClose event in PlayerListener
                     player.closeInventory();
                 } else {
                     // Select existing profile

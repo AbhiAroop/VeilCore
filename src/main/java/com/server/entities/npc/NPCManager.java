@@ -12,12 +12,13 @@ import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.metadata.FixedMetadataValue;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import com.server.Main;
 import com.server.debug.DebugManager.DebugSystem;
 import com.server.entities.npc.types.CombatNPC;
 
-import net.citizensnpcs.api.CitizensAPI;
+import com.veilcorenpc.VeilCoreNPC;
 import net.citizensnpcs.api.npc.NPC;
 import net.citizensnpcs.api.npc.NPCRegistry;
 import net.citizensnpcs.api.trait.trait.Equipment.EquipmentSlot;
@@ -25,7 +26,7 @@ import net.citizensnpcs.trait.LookClose;
 import net.citizensnpcs.trait.SkinTrait;
 
 /**
- * Manages NPCs using the Citizens API
+ * Manages VeilCore's RPG characters in the shared VeilCoreNPC registry.
  */
 public class NPCManager {
     
@@ -33,7 +34,7 @@ public class NPCManager {
     private final Main plugin;
     private final NPCRegistry npcRegistry;
     private final Map<String, NPC> npcById = new HashMap<>();
-    private final Map<UUID, NPC> npcByUUID = new HashMap<>();
+    private final Map<UUID, String> idByUUID = new HashMap<>();
     private final Map<String, NPCInteractionHandler> interactionHandlers = new HashMap<>();
     private final Map<UUID, ArmorStand> nameplateStands = new HashMap<>();
     private final CombatHandler combatHandler = new CombatHandler();
@@ -45,7 +46,7 @@ public class NPCManager {
      */
     private NPCManager(Main plugin) {
         this.plugin = plugin;
-        this.npcRegistry = CitizensAPI.getNPCRegistry();
+        this.npcRegistry = JavaPlugin.getPlugin(VeilCoreNPC.class).getNPCRegistry();
     }
     
     /**
@@ -60,7 +61,7 @@ public class NPCManager {
             // Register the interaction listener
             plugin.getServer().getPluginManager().registerEvents(new NPCInteractionListener(instance), plugin);
             
-            plugin.debugLog(DebugSystem.NPC,"NPCManager initialized with Citizens integration");
+            plugin.debugLog(DebugSystem.NPC,"NPCManager initialized with VeilCoreNPC");
         }
     }
     
@@ -92,10 +93,13 @@ public class NPCManager {
         
         // Create a new NPC
         NPC npc = npcRegistry.createNPC(EntityType.PLAYER, name);
+        // MMO characters need live dialogue/combat handlers. Saving a plain NPC would leave an
+        // unmanaged duplicate on restart. Characters placed with /npc keep normal persistence.
+        npc.data().set(NPC.Metadata.SHOULD_SAVE, false);
         
         // Store the NPC in our maps for later reference
         npcById.put(id, npc);
-        npcByUUID.put(npc.getUniqueId(), npc);
+        idByUUID.put(npc.getUniqueId(), id);
         
         // Set the skin if provided
         if (skinName != null && !skinName.isEmpty()) {
@@ -133,13 +137,6 @@ public class NPCManager {
             // Then remove the stand itself
             stand.remove();
         }
-        
-        // Try to get the NPC and remove any other passengers it might have
-        NPC npc = getNPCByUUID(npcId);
-        if (npc != null && npc.isSpawned()) {
-            // First try removing known passengers
-            npc.getEntity().getPassengers().forEach(passenger -> npc.getEntity().removePassenger(passenger));
-        }
     }
     
     /**
@@ -150,19 +147,21 @@ public class NPCManager {
     public void removeNPC(String id) {
         NPC npc = npcById.get(id);
         if (npc != null) {
-            UUID uuid = npc.getUniqueId();
-            
-            // Remove nameplate first
-            removeNameplate(uuid);
-            
-            // Then destroy NPC
+            forgetNPC(npc);
             npc.destroy();
-            npcById.remove(id);
-            npcByUUID.remove(uuid);
-            interactionHandlers.remove(id);
-            
             plugin.debugLog(DebugSystem.NPC,"Removed NPC with ID: " + id);
         }
+    }
+
+    // /npc remove and the API can also destroy a character without going through /mmonpc.
+    void forgetNPC(NPC npc) {
+        String id = idByUUID.get(npc.getUniqueId());
+        if (id == null || npcById.get(id) != npc) return;
+        idByUUID.remove(npc.getUniqueId());
+        npcById.remove(id);
+        interactionHandlers.remove(id);
+        combatHandler.stopCombatBehavior(npc.getUniqueId());
+        removeNameplate(npc.getUniqueId());
     }
 
     /**
@@ -199,13 +198,7 @@ public class NPCManager {
         }
         
         // Find the NPC ID by UUID
-        String npcId = null;
-        for (Map.Entry<String, NPC> entry : npcById.entrySet()) {
-            if (entry.getValue().getUniqueId().equals(npc.getUniqueId())) {
-                npcId = entry.getKey();
-                break;
-            }
-        }
+        String npcId = idByUUID.get(npc.getUniqueId());
         
         if (npcId != null) {
             NPCInteractionHandler handler = interactionHandlers.get(npcId);
@@ -248,7 +241,7 @@ public class NPCManager {
      * @return The NPC, or null if not found
      */
     public NPC getNPCByUUID(UUID uuid) {
-        return npcByUUID.get(uuid);
+        return npcById.get(idByUUID.get(uuid));
     }
     
     /**
@@ -309,20 +302,13 @@ public class NPCManager {
      * Clean up resources when the plugin is disabled
      */
     public void cleanup() {
-        // Remove any remaining nameplate stands
-        for (ArmorStand stand : nameplateStands.values()) {
-            if (stand != null && stand.isValid() && !stand.isDead()) {
-                stand.remove();
-            }
-        }
-        nameplateStands.clear();
-        
-        // Despawn NPCs
-        for (NPC npc : npcRegistry) {
-            if (npc != null && npc.isSpawned()) {
-                npc.despawn();
-            }
-        }
+        clearCharacters();
+        instance = null;
+    }
+
+    void clearCharacters() {
+        getIds().forEach(this::removeNPC);
+        new ArrayList<>(nameplateStands.keySet()).forEach(this::removeNameplate);
     }
 
     /**
@@ -345,7 +331,7 @@ public class NPCManager {
     }
 
     /**
-     * Get the Citizens NPC registry
+     * Get the shared VeilCoreNPC registry
      * 
      * @return The NPC registry
      */
@@ -412,6 +398,7 @@ public class NPCManager {
         hologram.setInvulnerable(true);
         hologram.setSmall(true);
         hologram.setMarker(true);
+        hologram.setPersistent(false);
         
         // Store original NPC name in metadata
         hologram.setMetadata("npc_uuid", new FixedMetadataValue(plugin, npc.getUniqueId().toString()));

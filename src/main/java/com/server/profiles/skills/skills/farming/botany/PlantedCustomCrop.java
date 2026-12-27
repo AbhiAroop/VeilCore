@@ -43,7 +43,7 @@ public class PlantedCustomCrop {
         this.blockLocation = blockLocation.clone();
         // Check if this crop has a separate seed model (array length > maxGrowthStages)
         CustomCrop crop = CustomCropRegistry.getInstance().getCrop(cropId);
-        if (crop != null && crop.getCustomModelData(0) != crop.getCustomModelData(1)) {
+        if (crop != null && crop.hasSeparateSeedModel()) {
             this.currentStage = 1; // Start at stage 1 for crops with separate seed textures
         } else {
             this.currentStage = 0; // Start at stage 0 for crops that reuse seed texture
@@ -110,7 +110,7 @@ public class PlantedCustomCrop {
             // Scale up to make crops taller (like Custom-Crops plugin)
             // Translate upward so crop sits ON TOP of farmland, not centered in block
             org.joml.Vector3f scale = new org.joml.Vector3f(1.5f, 1.5f, 1.5f);
-            org.joml.Vector3f translation = new org.joml.Vector3f(0f, 0.75f, 0f);  // Raised up
+            org.joml.Vector3f translation = new org.joml.Vector3f(0f, 0.6875f, 0f);
             transform.getScale().set(scale);
             transform.getTranslation().set(translation);
             display.setTransformation(transform);
@@ -247,11 +247,8 @@ public class PlantedCustomCrop {
         return currentStage >= crop.getMaxGrowthStages() - 1 + (hasSeparateSeedTexture(crop) ? 1 : 0);
     }
     
-    /**
-     * Check if this crop has a separate seed texture
-     */
     private boolean hasSeparateSeedTexture(CustomCrop crop) {
-        return crop.getCustomModelData(0) != crop.getCustomModelData(1);
+        return crop.hasSeparateSeedModel();
     }
     
     /**

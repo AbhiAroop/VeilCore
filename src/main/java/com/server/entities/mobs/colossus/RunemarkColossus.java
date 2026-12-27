@@ -228,6 +228,7 @@ public class RunemarkColossus extends CustomMob {
                                             if (!customDamageEvent.isCancelled()) {
                                                 // Apply the damage directly
                                                 double finalDamage = customDamageEvent.getFinalDamage();
+                                                com.server.events.DeathMessageManager.tagAttack(nearbyPlayer, "Runemark Colossus", "Ground Slam");
                                                 nearbyPlayer.damage(finalDamage);
                                                 
                                                 // Ensure damage attribution - set the entity as the last damager
@@ -289,6 +290,7 @@ public class RunemarkColossus extends CustomMob {
                                         if (!customDamageEvent.isCancelled()) {
                                             // Apply the damage directly
                                             double finalDamage = customDamageEvent.getFinalDamage();
+                                            com.server.events.DeathMessageManager.tagAttack(player, "Runemark Colossus", "Attack");
                                             player.damage(finalDamage);
                                             
                                             // Ensure damage attribution - set the entity as the last damager
@@ -441,6 +443,7 @@ public class RunemarkColossus extends CustomMob {
                             nearbyPlayer.setVelocity(launchVector);
                             
                             // Deal 30 physical damage
+                            com.server.events.DeathMessageManager.tagAttack(nearbyPlayer, "Runemark Colossus", "Ground Slam");
                             nearbyPlayer.damage(30.0, entity);
                             
                             // Play hurt sound for player

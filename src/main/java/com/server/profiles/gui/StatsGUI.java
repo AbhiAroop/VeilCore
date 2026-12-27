@@ -3,7 +3,6 @@ package com.server.profiles.gui;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.regex.Pattern;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -24,13 +23,6 @@ import com.server.profiles.stats.PlayerStats;
 
 public class StatsGUI {
     
-    // Patterns for extracting stat values from lore - same as StatsUpdateManager
-    private static final Pattern PHYSICAL_DAMAGE_PATTERN = Pattern.compile("Physical Damage: \\+(\\d+)");
-    private static final Pattern MAGIC_DAMAGE_PATTERN = Pattern.compile("Magic Damage: \\+(\\d+)");
-    private static final Pattern HEALTH_PATTERN = Pattern.compile("Health: \\+(\\d+)");
-    private static final Pattern ARMOR_PATTERN = Pattern.compile("Armor: \\+(\\d+)");
-    private static final Pattern MAGIC_RESIST_PATTERN = Pattern.compile("Magic Resist: \\+(\\d+)");
-    
     public static void openStatsMenu(Player player) {
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
         if (activeSlot == null) {
@@ -41,7 +33,7 @@ public class StatsGUI {
         PlayerProfile profile = ProfileManager.getInstance().getProfiles(player.getUniqueId())[activeSlot];
         if (profile == null) return;
 
-        // Get current stats from the profile
+        com.server.Main.getInstance().getStatScanManager().ensureCurrent(player);
         PlayerStats stats = profile.getStats();
 
         // Get base/default values for display purposes

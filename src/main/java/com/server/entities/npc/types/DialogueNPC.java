@@ -35,6 +35,7 @@ public class DialogueNPC extends BaseNPC {
     @Override
     public NPC spawn(Location location, String skin) {
         this.npc = NPCManager.getInstance().createNPC(id, name, location, skin, true);
+        NPCManager.getInstance().registerInteractionHandler(id, this);
         applyBaseMetadata();
         
         // CRITICAL FIX: Make dialogue NPCs invulnerable

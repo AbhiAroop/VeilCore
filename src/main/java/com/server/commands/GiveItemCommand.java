@@ -67,88 +67,50 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
         
         String itemName = args[0].toLowerCase();
         
-        // Special case for the Wanderer's Set
+        boolean vanilla = itemName.equals("vanilla");
+        if (vanilla && !sender.hasPermission("veilcore.admin")) {
+            sender.sendMessage("§cYou do not have permission to give vanilla items.");
+            return true;
+        }
         boolean isWandererSet = itemName.equals("wandererset");
-        
-        if (!isWandererSet && !itemCreators.containsKey(itemName)) {
+        if (!vanilla && !itemCreators.containsKey(itemName)) {
             sender.sendMessage("§cUnknown item: " + itemName);
-            sender.sendMessage("§eAvailable items: §f" + String.join(", ", itemCreators.keySet()));
             return true;
         }
-        
-        Player targetPlayer;
-        
-        if (args.length > 1) {
-            // Give to specified player
-            targetPlayer = Bukkit.getPlayer(args[1]);
-            if (targetPlayer == null) {
-                sender.sendMessage("§cPlayer not found: " + args[1]);
-                return true;
-            }
-        } else if (sender instanceof Player) {
-            // Give to command sender
-            targetPlayer = (Player) sender;
-        } else {
-            sender.sendMessage("§cPlease specify a player when using this command from console");
+        if (vanilla && (args.length < 2 || args.length > 4)) {
+            sender.sendMessage("§cUsage: /giveitem vanilla <material> [amount] [player]");
             return true;
         }
-
-        // ENHANCEMENT: Apply automatic enhancements to given items
-        if (args.length >= 2 && args[1].equalsIgnoreCase("vanilla")) {
-            // Special vanilla item giving with automatic enhancement
-            if (args.length < 3) {
-                sender.sendMessage("§cUsage: /giveitem vanilla <material> [amount] [player]");
+        int playerArg = vanilla ? 3 : 1;
+        Player targetPlayer = args.length > playerArg ? Bukkit.getPlayerExact(args[playerArg])
+                : sender instanceof Player player ? player : null;
+        if (targetPlayer == null) {
+            sender.sendMessage("§cSpecify an online player.");
+            return true;
+        }
+        if (vanilla) {
+            Material type = Material.matchMaterial(args[1]);
+            if (type == null || !type.isItem() || type.isAir()) {
+                sender.sendMessage("§cInvalid material: " + args[1]);
                 return true;
             }
-            
-            String materialName = args[2].toUpperCase();
-            int amount = 1;
-            
-            if (args.length >= 4) {
-                try {
-                    amount = Integer.parseInt(args[3]);
-                } catch (NumberFormatException e) {
-                    sender.sendMessage("§cInvalid amount: " + args[3]);
-                    return true;
-                }
-            }
-
-            if (args.length >= 5) {
-                targetPlayer = Bukkit.getPlayer(args[4]);
-                if (targetPlayer == null) {
-                    sender.sendMessage("§cPlayer not found: " + args[4]);
-                    return true;
-                }
-            } else if (sender instanceof Player) {
-                targetPlayer = (Player) sender;
-            } else {
-                sender.sendMessage("§cPlease specify a player when using this command from console");
-                return true;
-            }
-            
+            int amount;
             try {
-                Material material = Material.valueOf(materialName);
-                ItemStack vanillaItem = new ItemStack(material, amount);
-                
-                // CRITICAL: Apply automatic enhancements including fuel lore
-                ItemStack enhanced = ItemManager.enhanceItemWithAllProperties(vanillaItem);
-                
-                targetPlayer.getInventory().addItem(enhanced);
-                
-                String materialDisplayName = material.name().toLowerCase().replace("_", " ");
-                sender.sendMessage("§aGave " + amount + "x Enhanced " + materialDisplayName + " to " + targetPlayer.getName());
-                
-                if (sender != targetPlayer) {
-                    targetPlayer.sendMessage("§aYou received: " + amount + "x Enhanced " + materialDisplayName);
-                }
-                
-            } catch (IllegalArgumentException e) {
-                sender.sendMessage("§cInvalid material: " + materialName);
+                amount = args.length >= 3 ? Integer.parseInt(args[2]) : 1;
+            } catch (NumberFormatException e) {
+                amount = 0;
             }
-            
+            if (amount < 1 || amount > 64) {
+                sender.sendMessage("§cAmount must be between 1 and 64.");
+                return true;
+            }
+            ItemStack item = ItemManager.applyRarity(new ItemStack(type));
+            int given = 0;
+            while (given < amount && targetPlayer.getInventory().addItem(item.clone()).isEmpty()) given++;
+            sender.sendMessage("§aGave " + given + "x " + type + " to " + targetPlayer.getName());
             return true;
         }
-        
+
         // Handle special case for Wanderer's Set
         if (isWandererSet) {
             // Give all Wanderer's Weave armor pieces
@@ -190,12 +152,18 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             // First argument: item name
             String partialItem = args[0].toLowerCase();
+            if ("vanilla".startsWith(partialItem)) completions.add("vanilla");
             completions.addAll(itemCreators.keySet().stream()
                               .filter(item -> item.startsWith(partialItem))
                               .collect(Collectors.toList()));
-        } else if (args.length == 2) {
-            // Second argument: player name
-            String partialName = args[1].toLowerCase();
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("vanilla")) {
+            for (Material material : Material.values()) {
+                if (material.isItem() && !material.isAir() && material.name().toLowerCase().startsWith(args[1].toLowerCase())) {
+                    completions.add(material.name().toLowerCase());
+                }
+            }
+        } else if (args.length == (args[0].equalsIgnoreCase("vanilla") ? 4 : 2)) {
+            String partialName = args[args.length - 1].toLowerCase();
             completions.addAll(Bukkit.getOnlinePlayers().stream()
                              .map(Player::getName)
                              .filter(name -> name.toLowerCase().startsWith(partialName))

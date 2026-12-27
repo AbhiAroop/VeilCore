@@ -1,585 +1,199 @@
 package com.server.items;
 
-import java.util.Arrays;
-import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.UnaryOperator;
 
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import com.server.Main;
-import static com.server.items.ItemRarity.BASIC;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
-public class CustomItems {
-    
-    public static ItemStack createWitchHat() {
-        ItemStack item = new ItemStack(Material.CARVED_PUMPKIN);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (1XXXXX for cosmetics, 20000 base for helmets)
-        meta.setCustomModelData(120001); // 1 for cosmetic, 2 for helmet, 0001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§5§lWitch's Hat");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.RARE.getFormattedName(),
-            "§7\"A mysterious hat imbued with ancient magic\"",
-            "",
-            "§7Cosmetic Item",
-            "§8Equip in cosmetic menu with /cosmetics"
-        ));
-        
-        item.setItemMeta(meta);
-        return item;
+/** Both item creation and tooltip upgrades use the same definitions and stored stat values. */
+public final class CustomItems {
+    private static final NamespacedKey LORE_VERSION = new NamespacedKey("veilcore", "equipment_lore");
+    private static final int VERSION = 2;
+
+    private enum Gear {
+        HAT(Material.CARVED_PUMPKIN, 120001, "§5§lWitch's Hat", ItemRarity.RARE, "Cosmetic",
+                "A faint smell of smoke clings to the brim.", null, null),
+        EDGE(Material.CARROT_ON_A_STICK, 210001, "§7§lApprentice's Edge", ItemRarity.BASIC, "Sword",
+                "The first blade an apprentice learns to sharpen.", null, b -> b.physicalDamage(5)),
+        STAFF(Material.CARROT_ON_A_STICK, 240001, "§c§lEmberwood Staff", ItemRarity.BASIC, "Staff",
+                "The emberwood stays warm, even in the rain.", "fire_beam", b -> b.mana(20)),
+        ARCLOOM(Material.CARROT_ON_A_STICK, 250001, "§b§lArcloom", ItemRarity.ARCANE, "Trident",
+                "Lightning always finds its way home.", "lightning_throw", b -> b.physicalDamage(35).attackRange(1)),
+        CROWN(Material.GOLDEN_HELMET, 230001, "§a§lCrown of Magnus", ItemRarity.ENHANCED, "Head Armor",
+                "The crown of the giant king Magnus\nstill remembers his stature.", null, b -> b.health(300).armor(30).magicResist(20).size(.5)),
+        FANG(Material.CARROT_ON_A_STICK, 210002, "§c§lSiphon Fang", ItemRarity.BASIC, "Dagger",
+                "The fang still feeds with every strike.", null, b -> b.physicalDamage(7).lifeSteal(3)),
+        FLESHRAKE(Material.CARROT_ON_A_STICK, 220001, "§4§lFleshrake", ItemRarity.RARE, "Scythe",
+                "The runes on its blade pulse like a heartbeat.", "blood_harvest", b -> b.physicalDamage(25).omnivamp(10)),
+        SHELL(Material.CARROT_ON_A_STICK, 213001, "§7§lShattered Shell Pickaxe", ItemRarity.BASIC, "Pickaxe",
+                "Seashell edges cut clean through stone.", null, b -> b.physicalDamage(3).miningSpeed(.1)),
+        HOOD(Material.LEATHER_HELMET, 230002, "§6§lWanderer's Weave Hood", ItemRarity.BASIC, "Head Armor",
+                "Threads of silver shimmer in the rain.", null, b -> b.health(3).armor(1)),
+        TUNIC(Material.LEATHER_CHESTPLATE, 231001, "§6§lWanderer's Weave Tunic", ItemRarity.BASIC, "Chest Armor",
+                "The weave shifts with every step.", null, b -> b.health(3).armor(1)),
+        PANTS(Material.LEATHER_LEGGINGS, 232001, "§6§lWanderer's Weave Pants", ItemRarity.BASIC, "Leg Armor",
+                "A thousand miles and not a single fray.", null, b -> b.health(3).armor(1)),
+        BOOTS(Material.LEATHER_BOOTS, 233001, "§6§lWanderer's Weave Boots", ItemRarity.BASIC, "Foot Armor",
+                "The soles seem to know the trail.", null, b -> b.health(3).armor(1)),
+        RUSTY(Material.CARROT_ON_A_STICK, 213002, "§7§lRusty-Crumbled Pickaxe", ItemRarity.BASIC, "Pickaxe",
+                "Rust flakes off with every swing.", null, b -> b.miningSpeed(.1).miningFortune(1)),
+        ROOT(Material.CARROT_ON_A_STICK, 213003, "§7§lRoot-Cracked Pickaxe", ItemRarity.BASIC, "Pickaxe",
+                "Roots wind around the cracked handle.", null, b -> b.miningSpeed(.2).miningFortune(2)),
+        COPPER(Material.CARROT_ON_A_STICK, 213004, "§7§lCopperhead Pickaxe", ItemRarity.BASIC, "Pickaxe",
+                "A vein of copper gleams along the edge.", null, b -> b.physicalDamage(5).miningSpeed(.3).miningFortune(5)),
+        FORGED(Material.CARROT_ON_A_STICK, 213005, "§7§lForged Copper Pickaxe", ItemRarity.BASIC, "Pickaxe",
+                "Perfectly balanced after a hundred blows\non the smith’s anvil.", null, b -> b.physicalDamage(7).miningSpeed(.3).miningFortune(7)),
+        BAMBOO(Material.FISHING_ROD, 240001, "§a§lBamboo Rod", ItemRarity.BASIC, "Fishing Rod",
+                "The bamboo bends until the line sings.", null, b -> b.physicalDamage(3).lurePotency(1));
+
+        final Material material;
+        final int model;
+        final String name;
+        final ItemRarity rarity;
+        final String kind;
+        final String description;
+        final String ability;
+        final UnaryOperator<ItemStatData.Builder> stats;
+
+        Gear(Material material, int model, String name, ItemRarity rarity, String kind,
+                String description, String ability, UnaryOperator<ItemStatData.Builder> stats) {
+            this.material = material;
+            this.model = model;
+            this.name = name;
+            this.rarity = rarity;
+            this.kind = kind;
+            this.description = description;
+            this.ability = ability;
+            this.stats = stats;
+        }
+
+        ItemStack create() {
+            ItemStack item = new ItemStack(material);
+            var meta = item.getItemMeta();
+            meta.setCustomModelData(model);
+            meta.displayName(EquipmentLore.upright(name));
+            var tags = meta.getPersistentDataContainer();
+            if (this == EDGE) {
+                tags.set(new NamespacedKey(Main.getInstance(), "hit_counter"), PersistentDataType.INTEGER, 0);
+            }
+            if (ability != null) {
+                tags.set(new NamespacedKey(Main.getInstance(), "ability_id"), PersistentDataType.STRING, ability);
+                tags.set(new NamespacedKey(Main.getInstance(), "cooldown"), PersistentDataType.LONG, 0L);
+            }
+            item.setItemMeta(meta);
+            if (stats != null) item = stats.apply(new ItemStatData.Builder(item)).build();
+            writeLore(item, List.of());
+            return item;
+        }
+
+        void writeLore(ItemStack item, List<Component> extra) {
+            var lore = EquipmentLore.lines(rarity, kind, ItemStatData.getStats(item));
+            switch (this) {
+                case HAT -> lore.add(EquipmentLore.upright("§7Equip with §f/cosmetics"));
+                case EDGE -> EquipmentLore.ability(lore, "Precision Strike", 0, 0,
+                        "§7Every fifth hit deals §c+3 physical damage§7.");
+                case STAFF -> EquipmentLore.ability(lore, "Fire Beam", 30, 20,
+                        "§7Fire a beam up to §f10 blocks§7, burning",
+                        "§7enemies for §b3 magic damage §7per second.");
+                case ARCLOOM -> EquipmentLore.ability(lore, "Lightning Throw", 20, 10,
+                        "§7Pierce enemies for §c10 §7plus §c10% §7of your",
+                        "§7physical damage. Returns after §f2 seconds§7.");
+                case FLESHRAKE -> EquipmentLore.ability(lore, "Blood Harvest", 40, 10,
+                        "§7Sweep a cone for §b50 magic damage§7.",
+                        "§7Hit §f3+ targets §7to deal §b80 §7to each.");
+                case BAMBOO -> EquipmentLore.ability(lore, "Quick Cast", 0, 0,
+                        "§7Reduces the wait for a bite.");
+                default -> { }
+            }
+            EquipmentLore.description(lore, description);
+            EquipmentLore.appendExtra(lore, extra);
+            var meta = item.getItemMeta();
+            meta.lore(lore);
+            meta.getPersistentDataContainer().set(LORE_VERSION, PersistentDataType.INTEGER, VERSION);
+            item.setItemMeta(meta);
+        }
     }
 
-        public static ItemStack createApprenticeEdge() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for weapons, 10000 base for swords)
-        meta.setCustomModelData(210001); // 2 for weapon, 1 for sword type, 0001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§7§lApprentice's Edge");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"A reliable blade forged for aspiring warriors.\"",
-            "",
-            "§7Stats:",
-            "§cPhysical Damage: §c+5",
-            "",
-            "§6Passive: §ePrecision Strike",
-            "§7Every 5th attack deals §c+3 §7bonus physical damage.",
-            "",
-            "§8This simple yet effective weapon serves as",
-            "§8a faithful companion for those beginning",
-            "§8their journey into combat mastery.",
-            ""
-        ));
-        
-        // Track hit counter with persistent data
-        NamespacedKey key = new NamespacedKey(Main.getInstance(), "hit_counter");
-        meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, 0);
-        
-        item.setItemMeta(meta);
-        
-        // Store stat data in NBT (replaces lore parsing)
-        item = new ItemStatData.Builder(item)
-            .physicalDamage(5)
-            .build();
-        
-        return item;
+    private static final Gear[] GEAR = Gear.values();
+
+    // The Bamboo Rod and Emberwood Staff share a model number, so both fields matter.
+    private static Gear find(ItemStack item) {
+        var model = item.getData(DataComponentTypes.CUSTOM_MODEL_DATA);
+        if (model == null || model.floats().isEmpty()) return null;
+        float id = model.floats().getFirst();
+        for (Gear gear : GEAR) {
+            if (item.getType() == gear.material && id == gear.model) return gear;
+        }
+        return null;
     }
 
-    public static ItemStack createEmberwoodStaff() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 40000 base for staves)
-        meta.setCustomModelData(240001); // 2 for weapon, 4 for staff, 0001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§c§lEmberwood Staff");
-        meta.setLore(Arrays.asList("§7Rarity: " + BASIC.getFormattedName(),
-            "§7\"Carved from ancient ember trees that once grew",
-            "§7near the heart of a dormant volcano.\"",
-            "",
-            "§7Stats:",
-            "§bMana: §b+20",
-            "",
-            "§6Ability: §eFire Beam §7(Right-Click)",
-            "§7Shoots a beam of fire that extends up to",
-            "§710 blocks and sets enemies ablaze, dealing",
-            "§7§b3 §7magic damage per second.",
-            "§7Mana Cost: §b30",
-            "§7Cooldown: §e20s",
-            "",
-            "§8The wood remains eternally warm to the touch,",
-            "§8resonating with the ancient fire magic within.",
-            ""
-        ));
-        
-        // Add identifier for ability system
-        NamespacedKey keyAbilityId = new NamespacedKey(Main.getInstance(), "ability_id");
-        meta.getPersistentDataContainer().set(keyAbilityId, PersistentDataType.STRING, "fire_beam");
-        
-        // Add cooldown tracker
-        NamespacedKey keyCooldown = new NamespacedKey(Main.getInstance(), "cooldown");
-        meta.getPersistentDataContainer().set(keyCooldown, PersistentDataType.LONG, 0L);
-        
-        item.setItemMeta(meta);
-        
-        // Store stat data in NBT (replaces lore parsing)
-        item = new ItemStatData.Builder(item)
-            .mana(20)
-            .build();
-        
-        return item;
+    static boolean needsLore(ItemStack item) {
+        return find(item) != null && (!item.hasData(DataComponentTypes.LORE)
+                || item.getPersistentDataContainer().getOrDefault(LORE_VERSION, PersistentDataType.INTEGER, 0) != VERSION);
     }
 
-    public static ItemStack createArcloom() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 50000 base for special weapons)
-        meta.setCustomModelData(250001); // 2 for weapon, 5 for special weapon, 0001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§b§lArcloom");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.ARCANE.getFormattedName(),
-            "§7\"A legendary weapon infused with the power of",
-            "§7storms and the reach of the horizon.\"",
-            "",
-            "§7Stats:",
-            "§cPhysical Damage: §c+35",
-            "§eAttack Range: §e+1",
-            "",
-            "§6Ability: §eLightning Throw §7(Right-Click)",
-            "§7Hurl the trident forward, striking all enemies",
-            "§7in its path for §c10 §7+ §c10% §7of your physical",
-            "§7damage. Returns to your hand after 2 seconds.",
-            "§7Mana Cost: §b20",
-            "§7Cooldown: §e10s",
-            "",
-            "§8Forged in the heart of a tempest, this weapon",
-            "§8commands the fury of storms and extends the",
-            "§8reach of its wielder beyond normal limits.",
-            ""
-        ));
-        
-        // Add identifier for ability system
-        NamespacedKey keyAbilityId = new NamespacedKey(Main.getInstance(), "ability_id");
-        meta.getPersistentDataContainer().set(keyAbilityId, PersistentDataType.STRING, "lightning_throw");
-        
-        // Add cooldown tracker
-        NamespacedKey keyCooldown = new NamespacedKey(Main.getInstance(), "cooldown");
-        meta.getPersistentDataContainer().set(keyCooldown, PersistentDataType.LONG, 0L);
-        
-        item.setItemMeta(meta);
-        
-        // Store stat data in NBT (replaces lore parsing)
-        item = new ItemStatData.Builder(item)
-            .physicalDamage(35)
-            .attackRange(1.0)
-            .build();
-        
-        return item;
+    static ItemStack upgradeLore(ItemStack item) {
+        if (!needsLore(item)) return item;
+        Gear gear = find(item);
+        var meta = item.getItemMeta();
+        List<Component> extra = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
+        // Older templates ended with a dark gray flavor paragraph followed by an empty line.
+        // Keep any extra lines, including the enchantment section, as original components.
+        var plain = PlainTextComponentSerializer.plainText();
+        if (!extra.isEmpty() && plain.serialize(extra.getFirst()).equals("Rarity: " + gear.rarity.getDisplayName())) {
+            var old = meta.getLore();
+            int end = 0;
+            for (int i = 1; i < old.size(); i++) {
+                if (old.get(i).contains("Enchantments")) break;
+                if (!old.get(i).startsWith("§8")) continue;
+                end = i;
+                while (end < old.size() && old.get(end).startsWith("§8")) end++;
+                if (end < old.size() && old.get(end).isBlank()) end++;
+                break;
+            }
+            extra.subList(0, end).clear();
+        }
+        ItemStack result = item.clone();
+        if (gear.stats != null && !ItemStatData.hasStoredStats(item)) result = withLegacyStats(result);
+        if (gear.name.equals(meta.getDisplayName())) {
+            var updated = result.getItemMeta();
+            updated.displayName(EquipmentLore.upright(gear.name));
+            result.setItemMeta(updated);
+        }
+        gear.writeLore(result, extra);
+        return result;
     }
 
-    public static ItemStack createCrownOfMagnus() {
-        ItemStack item = new ItemStack(Material.GOLDEN_HELMET);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 30000 base for helmets)
-        meta.setCustomModelData(230001); // 2 for functional item, 3 for helmet, 0001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§a§lCrown of Magnus");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.ENHANCED.getFormattedName(),
-            "§7\"A towering crown once worn by the giant king",
-            "§7Magnus, granting its wearer extraordinary",
-            "§7vitality and stature.\"",
-            "",
-            "§7Stats:",
-            "§cHealth: §c+300",
-            "§aArmor: §a+30",
-            "§bMagic Resist: §b+20",
-            "§eSize: §e+0.5",
-            "",
-            "§8The crown adjusts to fit its wearer, but the",
-            "§8magic within still carries the essence of its",
-            "§8former giant owner.",
-            ""
-        ));
-        
-        // Add armor attribute modifier
-        AttributeModifier armorModifier = new AttributeModifier(
-            UUID.randomUUID(),
-            "generic.armor",
-            0.0, // Same as golden helmet base armor
-            AttributeModifier.Operation.ADD_NUMBER
-        );
-        meta.addAttributeModifier(Attribute.ARMOR, armorModifier);
-        
-        item.setItemMeta(meta);
-        
-        // Store stat data in NBT (replaces lore parsing)
-        item = new ItemStatData.Builder(item)
-            .health(300)
-            .armor(30)
-            .magicResist(20)
-            .size(0.5)
-            .build();
-        
-        return item;
+    static ItemStack withLegacyStats(ItemStack item) {
+        Gear gear = find(item);
+        if (gear == null || gear.stats == null) return item;
+        return gear.stats.apply(new ItemStatData.Builder(item)).build();
     }
 
-    public static ItemStack createSiphonFang() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for weapons, 10000 base for swords)
-        meta.setCustomModelData(210002); // 2 for weapon, 1 for sword type, 0002 for second sword variant
-        
-        // Set name and lore
-        meta.setDisplayName("§c§lSiphon Fang");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"A jagged blade that hungers for the essence of its victims.\"",
-            "",
-            "§7Stats:",
-            "§cPhysical Damage: §c+7",
-            "§dLifesteal: §d+3",
-            "",
-            "§8Forged from the fang of an ancient parasitic creature,",
-            "§8this weapon transfers the life force of its victims",
-            "§8directly to its wielder with each strike.",
-            ""
-        ));
-        
-        item.setItemMeta(meta);
-        
-        // Store stat data in NBT (replaces lore parsing)
-        item = new ItemStatData.Builder(item)
-            .physicalDamage(7)
-            .lifeSteal(3.0)
-            .build();
-        
-        return item;
-    }
-
-    public static ItemStack createFleshrake() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for weapons, 20000 base for special scythes)
-        meta.setCustomModelData(220001); // 2 for weapon, 2 for scythe type, 0001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§4§lFleshrake");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.RARE.getFormattedName(),
-            "§7\"An unholy scythe that harvests more than just flesh.\"",
-            "",
-            "§7Stats:",
-            "§cPhysical Damage: §c+25",
-            "§dOmnivamp: §d+10%",
-            "",
-            "§6Ability: §eBlood Harvest §7(Right-Click)",
-            "§7Unleash a devastating arc that deals §b50 §7magic",
-            "§7damage to all enemies in a cone in front of you.",
-            "§7If 3 or more targets are hit, damage increases to §b80",
-            "§7for all targets.",
-            "§7Mana Cost: §b40",
-            "§7Cooldown: §e10s",
-            "",
-            "§8Forged from bones of the fallen and etched with",
-            "§8runes that hunger for life essence, this weapon",
-            "§8drains vitality from all those unfortunate enough",
-            "§8to fall under its wicked edge.",
-            ""
-        ));
-        
-        // Add identifier for ability system
-        NamespacedKey keyAbilityId = new NamespacedKey(Main.getInstance(), "ability_id");
-        meta.getPersistentDataContainer().set(keyAbilityId, PersistentDataType.STRING, "blood_harvest");
-        
-        // Add cooldown tracker
-        NamespacedKey keyCooldown = new NamespacedKey(Main.getInstance(), "cooldown");
-        meta.getPersistentDataContainer().set(keyCooldown, PersistentDataType.LONG, 0L);
-        
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createShatteredShellPickaxe() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 13000 base for pickaxes)
-        meta.setCustomModelData(213001); // 2 for functional item, 13 for pickaxe, 001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§7§lShattered Shell Pickaxe");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"Forged from the fragments of ancient sea creatures,",
-            "§7this pickaxe cuts through stone with surprising ease.\"",
-            "",
-            "§7Stats:",
-            "§cPhysical Damage: §c+3",
-            "§9Mining Speed: §9+0.1",
-            "",
-            "§8Its jagged edges, once part of a creature's",
-            "§8protective shell, now slice through rock and ore",
-            "§8with preternatural sharpness.",
-            ""
-        ));
-        
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createWanderersWeaveHood() {
-        ItemStack item = new ItemStack(Material.LEATHER_HELMET);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 30000 base for helmets)
-        meta.setCustomModelData(230002); // 2 for functional item, 3 for helmet, 0002 for second variant
-        
-        // Set name and lore
-        meta.setDisplayName("§6§lWanderer's Weave Hood");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"A lightweight hood woven from enchanted cloth",
-            "§7that adapts to any climate.\"",
-            "",
-            "§7Stats:",
-            "§cHealth: §c+3",
-            "§aArmor: §a+1",
-            "",
-            "§8This fabric seems to shimmer slightly when touched,",
-            "§8as if it contains fragments of distant memories.",
-            ""
-        ));
-                
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createWanderersWeaveTunic() {
-        ItemStack item = new ItemStack(Material.LEATHER_CHESTPLATE);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 31000 base for chestplates)
-        meta.setCustomModelData(231001); // 2 for functional item, 31 for chestplate, 001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§6§lWanderer's Weave Tunic");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"A comfortable tunic that provides surprising",
-            "§7protection despite its light weight.\"",
-            "",
-            "§7Stats:",
-            "§cHealth: §c+3",
-            "§aArmor: §a+1",
-            "",
-            "§8The intricate weaving pattern seems to shift",
-            "§8and adapt to the wearer's movements.",
-            ""
-        ));
-            
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createWanderersWeaveLeggings() {
-        ItemStack item = new ItemStack(Material.LEATHER_LEGGINGS);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 32000 base for leggings)
-        meta.setCustomModelData(232001); // 2 for functional item, 32 for leggings, 001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§6§lWanderer's Weave Pants");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"Durable pants designed for those who journey",
-            "§7far across all terrains.\"",
-            "",
-            "§7Stats:",
-            "§cHealth: §c+3",
-            "§aArmor: §a+1",
-            "",
-            "§8The fabric never seems to tear or soil,",
-            "§8perfect for extended travels.",
-            ""
-        ));
-               
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createWanderersWeaveBoots() {
-        ItemStack item = new ItemStack(Material.LEATHER_BOOTS);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 33000 base for boots)
-        meta.setCustomModelData(233001); // 2 for functional item, 33 for boots, 001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§6§lWanderer's Weave Boots");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"Comfortable boots that make long journeys",
-            "§7feel like a casual stroll.\"",
-            "",
-            "§7Stats:",
-            "§cHealth: §c+3",
-            "§aArmor: §a+1",
-            "",
-            "§8These boots seem to always find the easiest path,",
-            "§8guiding their wearer through difficult terrain.",
-            ""
-        ));
-              
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createRustyCrumbledPickaxe() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 13000 base for pickaxes)
-        meta.setCustomModelData(213002); // 2 for functional item, 13 for pickaxe, 002 for second variant
-        
-        // Set name and lore
-        meta.setDisplayName("§7§lRusty-Crumbled Pickaxe");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"An old mining tool showing signs of wear,",
-            "§7yet still functional for basic excavation work.\"",
-            "",
-            "§7Stats:",
-            "§9Mining Speed: §9+0.1",
-            "§6Mining Fortune: §6+1",
-            "",
-            "§8Despite its weathered appearance, this pickaxe",
-            "§8has seen countless hours in the mines and",
-            "§8still serves its purpose with reliable durability.",
-            ""
-        ));
-        
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createRootCrackedPickaxe() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 13000 base for pickaxes)
-        meta.setCustomModelData(213003); // 2 for functional item, 13 for pickaxe, 003 for third variant
-        
-        // Set name and lore
-        meta.setDisplayName("§7§lRoot-Cracked Pickaxe");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"A pickaxe with a wooden handle split by",
-            "§7ancient tree roots, surprisingly enhancing its grip.\"",
-            "",
-            "§7Stats:",
-            "§9Mining Speed: §9+0.2",
-            "§6Mining Fortune: §6+2",
-            "",
-            "§8The organic cracks in the handle seem to channel",
-            "§8natural energy, making each swing more precise",
-            "§8and effective than expected.",
-            ""
-        ));
-        
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createCopperheadPickaxe() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 13000 base for pickaxes)
-        meta.setCustomModelData(213004); // 2 for functional item, 13 for pickaxe, 004 for fourth variant
-        
-        // Set name and lore
-        meta.setDisplayName("§7§lCopperhead Pickaxe");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"A sturdy pickaxe with a copper-tinted head",
-            "§7that gleams with hidden potential.\"",
-            "",
-            "§7Stats:",
-            "§cPhysical Damage: §c+5",
-            "§9Mining Speed: §9+0.3",
-            "§6Mining Fortune: §6+5",
-            "",
-            "§8The copper alloy head not only enhances mining",
-            "§8efficiency but also makes this tool effective",
-            "§8as a weapon when the situation demands it.",
-            ""
-        ));
-        
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createForgedCopperPickaxe() {
-        ItemStack item = new ItemStack(Material.CARROT_ON_A_STICK);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 13000 base for pickaxes)
-        meta.setCustomModelData(213005); // 2 for functional item, 13 for pickaxe, 005 for fifth variant
-        
-        // Set name and lore
-        meta.setDisplayName("§7§lForged Copper Pickaxe");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"A masterfully crafted pickaxe forged from",
-            "§7refined copper, balanced for both combat and mining.\"",
-            "",
-            "§7Stats:",
-            "§cPhysical Damage: §c+7",
-            "§9Mining Speed: §9+0.3",
-            "§6Mining Fortune: §6+7",
-            "",
-            "§8Expertly forged in the fires of experienced",
-            "§8smiths, this pickaxe represents the pinnacle",
-            "§8of copper craftsmanship and utility.",
-            ""
-        ));
-        
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    public static ItemStack createBambooRod() {
-        ItemStack item = new ItemStack(Material.FISHING_ROD);
-        ItemMeta meta = item.getItemMeta();
-        
-        // Set custom model data (2XXXXX for functional items, 40000 base for fishing rods)
-        meta.setCustomModelData(240001); // 2 for functional item, 40 for fishing rod, 001 for first variant
-        
-        // Set name and lore
-        meta.setDisplayName("§a§lBamboo Rod");
-        meta.setLore(Arrays.asList(
-            "§7Rarity: " + ItemRarity.BASIC.getFormattedName(),
-            "§7\"A lightweight fishing rod crafted from",
-            "§7bamboo, perfect for quick catches.\"",
-            "",
-            "§7Stats:",
-            "§cPhysical Damage: §c+3",
-            "§bLure Potency: §b+1",
-            "",
-            "§6Passive: §eQuick Cast",
-            "§7Reduces fishing wait time and can be used",
-            "§7as a makeshift weapon when needed.",
-            "",
-            "§8The flexible bamboo construction makes this",
-            "§8rod both durable and surprisingly effective",
-            "§8in close-quarters situations.",
-            ""
-        ));
-        
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    
+    public static ItemStack createWitchHat() { return Gear.HAT.create(); }
+    public static ItemStack createApprenticeEdge() { return Gear.EDGE.create(); }
+    public static ItemStack createEmberwoodStaff() { return Gear.STAFF.create(); }
+    public static ItemStack createArcloom() { return Gear.ARCLOOM.create(); }
+    public static ItemStack createCrownOfMagnus() { return Gear.CROWN.create(); }
+    public static ItemStack createSiphonFang() { return Gear.FANG.create(); }
+    public static ItemStack createFleshrake() { return Gear.FLESHRAKE.create(); }
+    public static ItemStack createShatteredShellPickaxe() { return Gear.SHELL.create(); }
+    public static ItemStack createWanderersWeaveHood() { return Gear.HOOD.create(); }
+    public static ItemStack createWanderersWeaveTunic() { return Gear.TUNIC.create(); }
+    public static ItemStack createWanderersWeaveLeggings() { return Gear.PANTS.create(); }
+    public static ItemStack createWanderersWeaveBoots() { return Gear.BOOTS.create(); }
+    public static ItemStack createRustyCrumbledPickaxe() { return Gear.RUSTY.create(); }
+    public static ItemStack createRootCrackedPickaxe() { return Gear.ROOT.create(); }
+    public static ItemStack createCopperheadPickaxe() { return Gear.COPPER.create(); }
+    public static ItemStack createForgedCopperPickaxe() { return Gear.FORGED.create(); }
+    public static ItemStack createBambooRod() { return Gear.BAMBOO.create(); }
 }

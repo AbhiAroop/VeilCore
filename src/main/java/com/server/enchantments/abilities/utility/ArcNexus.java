@@ -7,9 +7,6 @@ import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -40,19 +37,18 @@ import com.server.profiles.stats.PlayerStats;
  */
 public class ArcNexus extends CustomEnchantment {
     
-    private static final String ARC_NEXUS_MODIFIER = "veilcore.arc_nexus.attack_speed";
     
     // Stack mechanics
     private static class StackData {
         int currentStacks;
         long lastHitTime;
         BukkitRunnable decayTask;
-        double originalAttackSpeed; // Store the original attack speed
+        final PlayerStats stats;
         
-        StackData(int stacks, long time, double originalSpeed) {
+        StackData(int stacks, long time, PlayerStats stats) {
             this.currentStacks = stacks;
             this.lastHitTime = time;
-            this.originalAttackSpeed = originalSpeed;
+            this.stats = stats;
         }
     }
     
@@ -126,48 +122,20 @@ public class ArcNexus extends CustomEnchantment {
         // Get or create stack data
         StackData stackData = playerStacks.get(playerId);
         
-        if (stackData == null) {
-            // First hit - create new stack and store original attack speed
-            double originalSpeed = playerStats.getAttackSpeed();
-            stackData = new StackData(1, currentTime, originalSpeed);
+        if (stackData == null || stackData.stats != playerStats) {
+            clear(player);
+            stackData = new StackData(1, currentTime, playerStats);
             playerStacks.put(playerId, stackData);
         } else {
-            // Check if we should decay stacks
-            long timeSinceLastHit = currentTime - stackData.lastHitTime;
-            if (timeSinceLastHit > STACK_DECAY_DELAY_TICKS * 50L) { // Convert to ms
-                // Decay all stacks - reset to original attack speed
-                playerStats.setAttackSpeed(stackData.originalAttackSpeed);
-                playerStats.applyToPlayer(player);
-                
-                // Remove Arc Nexus attack speed bonus
-                applyAttackSpeedAttribute(player, 0);
-                
-                // Restart with 1 stack
-                stackData.currentStacks = 1;
-                stackData.originalAttackSpeed = playerStats.getAttackSpeed();
-            } else {
-                // Add stack if under max
-                if (stackData.currentStacks < maxStacks) {
-                    stackData.currentStacks++;
-                }
-            }
+            stackData.currentStacks = currentTime - stackData.lastHitTime > STACK_DECAY_DELAY_TICKS * 50L
+                    ? 1 : Math.min(maxStacks, stackData.currentStacks + 1);
             stackData.lastHitTime = currentTime;
-            
-            // Cancel existing decay task
-            if (stackData.decayTask != null) {
-                stackData.decayTask.cancel();
-            }
+            if (stackData.decayTask != null) stackData.decayTask.cancel();
         }
-        
-        // Calculate and apply attack speed bonus based on stacks
-        double totalAttackSpeedBonus = stackData.currentStacks * attackSpeedPerStack;
-        double newAttackSpeed = stackData.originalAttackSpeed + totalAttackSpeedBonus;
-        playerStats.setAttackSpeed(newAttackSpeed);
+        playerStats.setTemporaryAttackSpeed(stackData.currentStacks * attackSpeedPerStack);
         playerStats.applyToPlayer(player);
-        
-        // Apply attack speed attribute directly
-        applyAttackSpeedAttribute(player, totalAttackSpeedBonus);
-        
+        double newAttackSpeed = playerStats.getAttackSpeed();
+
         // Visual and audio feedback
         createStackParticles(player, stackData.currentStacks);
         if (player.getLocation() != null) {
@@ -183,22 +151,14 @@ public class ArcNexus extends CustomEnchantment {
             player.sendMessage("§e⚡ Arc Nexus §7[§e" + stackData.currentStacks + "§7/§e" + maxStacks + "§7] §7(§e" + speedDisplay + " AS§7)");
         }
         
-        // Store final reference to original speed for decay task
-        final double originalSpeed = stackData.originalAttackSpeed;
-        
-        // Schedule decay task
+        StackData active = stackData;
         stackData.decayTask = new BukkitRunnable() {
             @Override
             public void run() {
-                // Reset attack speed to original value
-                playerStats.setAttackSpeed(originalSpeed);
+                if (!playerStacks.remove(playerId, active)) return;
+                playerStats.setTemporaryAttackSpeed(0);
+                if (!player.isOnline() || ProfileManager.getInstance().getActivePlayerProfile(playerId) != profile) return;
                 playerStats.applyToPlayer(player);
-                
-                // Remove Arc Nexus attack speed bonus
-                applyAttackSpeedAttribute(player, 0);
-                
-                // Decay all stacks
-                playerStacks.remove(playerId);
                 player.sendMessage("§e⚡ Arc Nexus §7stacks have decayed");
                 if (player.getLocation() != null) {
                     player.getWorld().playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 
@@ -215,36 +175,13 @@ public class ArcNexus extends CustomEnchantment {
         trigger(player, quality, event);
     }
     
-    /**
-     * Directly apply attack speed attribute modifier
-     */
-    private void applyAttackSpeedAttribute(Player player, double attackSpeedBonus) {
-        try {
-            AttributeInstance attackSpeed = player.getAttribute(Attribute.ATTACK_SPEED);
-            if (attackSpeed == null) return;
-            
-            // Remove existing Arc Nexus modifier
-            for (AttributeModifier mod : attackSpeed.getModifiers()) {
-                if (mod.getName().equals(ARC_NEXUS_MODIFIER)) {
-                    attackSpeed.removeModifier(mod);
-                }
-            }
-            
-            // Add new modifier if bonus is not zero
-            if (attackSpeedBonus != 0) {
-                AttributeModifier modifier = new AttributeModifier(
-                    UUID.randomUUID(),
-                    ARC_NEXUS_MODIFIER,
-                    attackSpeedBonus,
-                    AttributeModifier.Operation.ADD_NUMBER
-                );
-                attackSpeed.addModifier(modifier);
-            }
-        } catch (Exception e) {
-            // Silent fail
-        }
+    public static void clear(Player player) {
+        StackData data = playerStacks.remove(player.getUniqueId());
+        if (data == null) return;
+        if (data.decayTask != null) data.decayTask.cancel();
+        data.stats.setTemporaryAttackSpeed(0);
     }
-    
+
     /**
      * Create particle effects based on stack count
      */

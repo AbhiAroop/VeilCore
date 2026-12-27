@@ -35,94 +35,11 @@ public class StatReward extends SkillReward {
         // Get the player's stats
         PlayerStats stats = profile.getStats();
         
-        // Apply the stat boost based on the stat name
-        switch (statName.toLowerCase()) {
-            case SkillRewardType.HEALTH:
-                stats.setHealth(stats.getHealth() + (int)amount);
-                break;
-            case SkillRewardType.ARMOR:
-                stats.setArmor(stats.getArmor() + (int)amount);
-                break;
-            case SkillRewardType.MAGIC_RESIST:
-                stats.setMagicResist(stats.getMagicResist() + (int)amount);
-                break;
-            case SkillRewardType.PHYSICAL_DAMAGE:
-                stats.setPhysicalDamage(stats.getPhysicalDamage() + (int)amount);
-                break;
-            case SkillRewardType.MAGIC_DAMAGE:
-                stats.setMagicDamage(stats.getMagicDamage() + (int)amount);
-                break;
-            case SkillRewardType.MANA:
-                stats.setTotalMana(stats.getTotalMana() + (int)amount);
-                break;
-            case SkillRewardType.SPEED:
-                stats.setSpeed(stats.getSpeed() + amount);
-                break;
-            case SkillRewardType.CRITICAL_DAMAGE:
-                stats.setCriticalDamage(stats.getCriticalDamage() + amount);
-                break;
-            case SkillRewardType.CRITICAL_CHANCE:
-                stats.setCriticalChance(stats.getCriticalChance() + amount);
-                break;
-            case SkillRewardType.COOLDOWN_REDUCTION:
-                stats.setCooldownReduction(stats.getCooldownReduction() + (int)amount);
-                break;
-            case SkillRewardType.LIFE_STEAL:
-                stats.setLifeSteal(stats.getLifeSteal() + amount);
-                break;
-                
-            // Fortune stats
-            case SkillRewardType.MINING_FORTUNE:
-                // Store the exact value without any rounding by using Java's BigDecimal for precision
-                double currentMiningFortune = stats.getMiningFortune();
-                // Use BigDecimal for precise calculation
-                java.math.BigDecimal preciseValue = new java.math.BigDecimal(Double.toString(currentMiningFortune))
-                    .add(new java.math.BigDecimal(Double.toString(amount)));
-                // Convert back to double at the last moment to maintain precision
-                stats.setMiningFortune(preciseValue.doubleValue());
-                break;
-                
-            case SkillRewardType.FARMING_FORTUNE:
-                double currentFarmingFortune = stats.getFarmingFortune();
-                java.math.BigDecimal preciseFarmingValue = new java.math.BigDecimal(Double.toString(currentFarmingFortune))
-                    .add(new java.math.BigDecimal(Double.toString(amount)));
-                stats.setFarmingFortune(preciseFarmingValue.doubleValue());
-                break;
-                
-            case SkillRewardType.LOOTING_FORTUNE:
-                double currentLootingFortune = stats.getLootingFortune();
-                java.math.BigDecimal preciseLootingValue = new java.math.BigDecimal(Double.toString(currentLootingFortune))
-                    .add(new java.math.BigDecimal(Double.toString(amount)));
-                stats.setLootingFortune(preciseLootingValue.doubleValue());
-                break;
-                
-            case SkillRewardType.FISHING_FORTUNE:
-                double currentFishingFortune = stats.getFishingFortune();
-                java.math.BigDecimal preciseFishingValue = new java.math.BigDecimal(Double.toString(currentFishingFortune))
-                    .add(new java.math.BigDecimal(Double.toString(amount)));
-                stats.setFishingFortune(preciseFishingValue.doubleValue());
-                break;
-                
-            // Other stats
-            case SkillRewardType.LUCK:
-                stats.setLuck(stats.getLuck() + (int)amount);
-                break;
-                
-            default:
-                // Unknown stat
-                if (Main.getInstance().isDebugMode()) {
-                    Main.getInstance().getLogger().warning("Unknown stat: " + statName);
-                }
-                return;
-        }
-        
-        // Notify the player
+        if (!stats.grantStatReward(statName.toLowerCase(java.util.Locale.ROOT), amount)) return;
+        Main.getInstance().getStatScanManager().scanAndUpdatePlayerStats(player);
         player.sendMessage(ChatColor.GREEN + "Skill Reward: " + getDescription());
-        
-        // Apply the changes to the player
-        stats.applyToPlayer(player);
     }
-    
+
     /**
      * Format a stat name for display
      */

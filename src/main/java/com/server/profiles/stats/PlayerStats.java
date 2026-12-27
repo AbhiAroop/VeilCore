@@ -1,12 +1,8 @@
 package com.server.profiles.stats;
 
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
-
+import com.server.items.ItemStatData;
+import com.server.profiles.skills.rewards.SkillRewardType;
 import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
 
 public class PlayerStats {
@@ -27,6 +23,7 @@ public class PlayerStats {
     private double lifeSteal;
     private int rangedDamage;
     private double attackSpeed;
+    private double temporaryAttackSpeed;
     private double omnivamp;
     private double healthRegen;
     
@@ -198,7 +195,8 @@ public class PlayerStats {
     public int getRangedDamage() { return rangedDamage; }
     public void setRangedDamage(int rangedDamage) { this.rangedDamage = Math.max(0, rangedDamage); }
     
-    public double getAttackSpeed() { return attackSpeed; }
+    public double getAttackSpeed() { return attackSpeed + temporaryAttackSpeed; }
+    public void setTemporaryAttackSpeed(double bonus) { temporaryAttackSpeed = bonus; }
     public void setAttackSpeed(double attackSpeed) { this.attackSpeed = Math.max(0.1, attackSpeed); }
     
     public double getOmnivamp() { return omnivamp; }
@@ -582,151 +580,75 @@ public class PlayerStats {
         return criticalDamage;
     }
 
-        // Apply stats to player's minecraft attributes
-    public void applyToPlayer(Player player) {
-        // Health (set max health based on the health stat)
-        AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
-        if (maxHealth != null) {
-            // Remove all existing modifiers
-            Set<AttributeModifier> healthModifiers = new HashSet<>(maxHealth.getModifiers());
-            for (AttributeModifier mod : healthModifiers) {
-                maxHealth.removeModifier(mod);
-            }
-            
-            // Set base value to vanilla default (20.0)
-            maxHealth.setBaseValue(20.0);
-            
-            // Add our custom modifier for the health stat value
-            // This allows health to be properly adjusted when armor is equipped/unequipped
-            double healthBonus = health - 20.0;
-            if (healthBonus != 0) {
-                AttributeModifier healthMod = new AttributeModifier(
-                    UUID.randomUUID(),
-                    "veilcore.max_health",
-                    healthBonus,
-                    AttributeModifier.Operation.ADD_NUMBER
-                );
-                maxHealth.addModifier(healthMod);
-            }
-        }
-
-        // Attack Damage
-        AttributeInstance attackDamage = player.getAttribute(Attribute.ATTACK_DAMAGE);
-        if (attackDamage != null) {
-            attackDamage.setBaseValue(physicalDamage);
-        }
-
-        // Movement Speed
-        AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (movementSpeed != null) {
-            movementSpeed.setBaseValue(speed);
-        }
-
-        // Attack Speed - handled separately with proper attribute modifiers
-
-        // Apply Scale attribute (added in 1.20.5)
-        try {
-            AttributeInstance scaleAttr = player.getAttribute(Attribute.SCALE);
-            if (scaleAttr != null) {
-                // Remove any existing modifiers
-                Set<AttributeModifier> scaleModifiers = new HashSet<>(scaleAttr.getModifiers());
-                for (AttributeModifier mod : scaleModifiers) {
-                    scaleAttr.removeModifier(mod);
-                }
-                
-                // Set base value to default (1.0)
-                scaleAttr.setBaseValue(1.0);
-                
-                // Add our custom modifier for the size value
-                double sizeBonus = size - 1.0;
-                if (sizeBonus != 0) {
-                    AttributeModifier sizeMod = new AttributeModifier(
-                        UUID.randomUUID(),
-                        "veilcore.size",
-                        sizeBonus,
-                        AttributeModifier.Operation.ADD_NUMBER
-                    );
-                    scaleAttr.addModifier(sizeMod);
-                }
-            }
-        } catch (Exception e) {
-            // Scale attribute might not be available in older versions
-        }
-
-        try {
-            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
-            if (miningSpeedAttr != null) {
-                // Remove any existing modifiers
-                Set<AttributeModifier> miningSpeedModifiers = new HashSet<>(miningSpeedAttr.getModifiers());
-                for (AttributeModifier mod : miningSpeedModifiers) {
-                    miningSpeedAttr.removeModifier(mod);
-                }
-                
-                // Set base value to default (1.0)
-                miningSpeedAttr.setBaseValue(1.0);
-                
-                // Add our custom modifier for the mining speed value
-                double miningSpeedBonus = miningSpeed - 1.0;
-                if (miningSpeedBonus != 0) {
-                    AttributeModifier miningSpeedMod = new AttributeModifier(
-                        UUID.randomUUID(),
-                        "veilcore.mining_speed",
-                        miningSpeedBonus,
-                        AttributeModifier.Operation.ADD_NUMBER
-                    );
-                    miningSpeedAttr.addModifier(miningSpeedMod);
-                }
-            }
-        } catch (Exception e) {
-            // Mining speed attribute might not be available in older versions
-        }
-
-        // Apply additional Minecraft stats
-        player.setFoodLevel(foodLevel);
-        player.setSaturation(saturation);
-        player.setExhaustion(exhaustion);
-        player.setLevel(expLevel);
-        player.setExp(expProgress);
+    /** Rebuild derived values from profile defaults once. Never reset session resources during a scan. */
+    public void applyEquipment(ItemStatData.Stats equipment) {
+        setHealth(Math.max(1, defaultHealth + equipment.health));
+        setArmor(defaultArmor + equipment.armor);
+        setMagicResist(defaultMR + equipment.magicResist);
+        setPhysicalDamage(defaultPhysicalDamage + equipment.physicalDamage);
+        setRangedDamage(defaultRangedDamage + equipment.rangedDamage);
+        setMagicDamage(defaultMagicDamage + equipment.magicDamage);
+        setTotalMana(defaultMana + equipment.mana);
+        setCooldownReduction(getDefaultCooldownReduction() + equipment.cooldownReduction);
+        setHealthRegen(defaultHealthRegen + equipment.healthRegen);
+        setAttackSpeed(defaultAttackSpeed + equipment.attackSpeed);
+        setAttackRange(defaultAttackRange + equipment.attackRange);
+        setSize(defaultSize + equipment.size);
+        setLifeSteal(defaultLifeSteal + equipment.lifeSteal);
+        setCriticalChance(defaultCritChance + equipment.critChance);
+        setCriticalDamage(defaultCritDmg + equipment.critDamage);
+        setOmnivamp(defaultOmnivamp + equipment.omnivamp);
+        setMiningFortune(defaultMiningFortune + equipment.miningFortune);
+        setMiningSpeed(defaultMiningSpeed + equipment.miningSpeed);
+        setBuildRange(defaultBuildRange + equipment.buildRange);
+        setFishingFortune(defaultFishingFortune + equipment.fishingFortune);
+        setLurePotency(defaultLurePotency + equipment.lurePotency);
+        setFishingResilience(defaultFishingResilience + equipment.fishingResilience);
+        setFishingFocus(defaultFishingFocus + equipment.fishingFocus);
+        setFishingPrecision(defaultFishingPrecision + equipment.fishingPrecision);
+        setSeaMonsterAffinity(defaultSeaMonsterAffinity + equipment.seaMonsterAffinity);
+        setTreasureSense(defaultTreasureSense + equipment.treasureSense);
+        setSpeed(defaultSpeed);
+        setFarmingFortune(defaultFarmingFortune + equipment.farmingFortune);
+        setLootingFortune(defaultLootingFortune);
+        setLuck(defaultLuck);
+        setBurstChance(defaultBurstChance);
+        setBurstDamage(defaultBurstDmg);
+        setManaRegen(defaultManaRegen);
+        setCurrentHealth(currentHealth);
     }
 
-    // Update stats from player's minecraft attributes
+    /** Skill rewards belong to the profile, independent of what was worn on level-up. */
+    public boolean grantStatReward(String stat, double amount) {
+        switch (stat) {
+            case SkillRewardType.HEALTH -> defaultHealth += (int) amount;
+            case SkillRewardType.ARMOR -> defaultArmor += (int) amount;
+            case SkillRewardType.MAGIC_RESIST -> defaultMR += (int) amount;
+            case SkillRewardType.PHYSICAL_DAMAGE -> defaultPhysicalDamage += (int) amount;
+            case SkillRewardType.MAGIC_DAMAGE -> defaultMagicDamage += (int) amount;
+            case SkillRewardType.MANA -> defaultMana += (int) amount;
+            case SkillRewardType.SPEED -> defaultSpeed += amount;
+            case SkillRewardType.CRITICAL_DAMAGE -> defaultCritDmg += amount;
+            case SkillRewardType.CRITICAL_CHANCE -> defaultCritChance += amount;
+            case SkillRewardType.COOLDOWN_REDUCTION -> defaultCDR += (int) amount;
+            case SkillRewardType.LIFE_STEAL -> defaultLifeSteal += amount;
+            case SkillRewardType.MINING_FORTUNE -> defaultMiningFortune += amount;
+            case SkillRewardType.FARMING_FORTUNE -> defaultFarmingFortune += amount;
+            case SkillRewardType.LOOTING_FORTUNE -> defaultLootingFortune += amount;
+            case SkillRewardType.FISHING_FORTUNE -> defaultFishingFortune += amount;
+            case SkillRewardType.LUCK -> defaultLuck += (int) amount;
+            default -> { return false; }
+        }
+        return true;
+    }
+
+    public void applyToPlayer(Player player) {
+        PlayerAttributes.apply(player, this);
+    }
+
+    // Only session resources are saved from Bukkit. Attribute bases are not profile stats.
     public void updateFromPlayer(Player player) {
-        // Existing attribute updates
-        this.currentHealth = player.getHealth();
-
-        AttributeInstance attackDamage = player.getAttribute(Attribute.ATTACK_DAMAGE);
-        if (attackDamage != null) {
-            this.physicalDamage = defaultPhysicalDamage; // Store base value instead of current
-        }
-
-        AttributeInstance movementSpeed = player.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (movementSpeed != null) {
-            this.speed = movementSpeed.getBaseValue();
-        }
-
-        AttributeInstance attackSpeedAttr = player.getAttribute(Attribute.ATTACK_SPEED);
-        if (attackSpeedAttr != null) {
-            this.attackSpeed = attackSpeedAttr.getBaseValue();
-        }
-
-        try {
-            AttributeInstance scaleAttr = player.getAttribute(Attribute.SCALE);
-            if (scaleAttr != null) {
-                this.size = scaleAttr.getBaseValue();
-            }
-        } catch (Exception e) {
-            // Scale attribute might not be available in older versions
-        }
-
-        try {
-            AttributeInstance miningSpeedAttr = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
-            if (miningSpeedAttr != null) {
-                this.miningSpeed = miningSpeedAttr.getBaseValue();
-            }
-        } catch (Exception e) {
-            // Mining speed attribute might not be available in older versions
-        }
-
+        setCurrentHealth(player.getHealth());
         this.foodLevel = player.getFoodLevel();
         this.saturation = player.getSaturation();
         this.exhaustion = player.getExhaustion();
@@ -734,12 +656,6 @@ public class PlayerStats {
         this.expProgress = player.getExp();
     }
 
-    // Add stat validation helper
-    private double clampValue(double value, double min, double max) {
-        return Math.min(max, Math.max(min, value));
-    }
-
-    // Update this method to accept temporary bonus to total mana
     public boolean canUseMana(int cost) {
         return mana >= cost;
     }
@@ -865,8 +781,7 @@ public class PlayerStats {
      * @param amount The amount of mining fortune to add
      */
     public void addMiningFortune(double amount) {
-        // Update both the current and default values
-        this.miningFortune += amount;
+        increaseDefaultMiningFortune(amount);
     }
 
     /**

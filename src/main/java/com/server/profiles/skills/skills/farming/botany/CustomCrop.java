@@ -118,6 +118,10 @@ public class CustomCrop {
         return drop;
     }
     
+    public boolean hasSeparateSeedModel() {
+        return customModelData.length > maxGrowthStages;
+    }
+
     // Getters
     public String getId() { return id; }
     public String getDisplayName() { return displayName; }

@@ -31,10 +31,6 @@
             <id>dmulloy2-repo</id>
             <url>https://repo.dmulloy2.net/repository/public/</url>
         </repository>
-        <repository>
-            <id>citizens-repo</id>
-            <url>https://maven.citizensnpcs.co/repo</url>
-        </repository>
         <!-- NBT-API Repository -->
         <repository>
             <id>codemc-repo</id>
@@ -89,17 +85,10 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>net.citizensnpcs</groupId>
-            <artifactId>citizens-main</artifactId>
-            <version>2.0.38-SNAPSHOT</version>
-            <type>jar</type>
+            <groupId>com.veilcorenpc</groupId>
+            <artifactId>VeilCoreNPC</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
             <scope>provided</scope>
-            <exclusions>
-                <exclusion>
-                    <groupId>*</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <!-- NBT-API for item data storage -->
         <dependency>

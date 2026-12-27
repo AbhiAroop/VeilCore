@@ -11,9 +11,6 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -34,6 +31,8 @@ public class PlayerProfile {
     private ItemStack[] inventoryContents;
     private ItemStack[] armorContents;
     private ItemStack[] extraContents; // For off-hand items
+    private int heldSlot;
+    private boolean awaitingRespawn;
     private String worldName;
     private double x, y, z;
     private float yaw, pitch;
@@ -97,21 +96,31 @@ public class PlayerProfile {
 
     }
 
+    private static ItemStack[] copyItems(ItemStack[] items) {
+        ItemStack[] copy = new ItemStack[items.length];
+        for (int i = 0; i < items.length; i++) {
+            if (items[i] != null) copy[i] = items[i].clone();
+        }
+        return copy;
+    }
+
     public void saveInventory(Player player) {
-        this.inventoryContents = player.getInventory().getContents().clone();
-        this.armorContents = player.getInventory().getArmorContents().clone();
-        this.extraContents = player.getInventory().getExtraContents().clone();
+        var inv = player.getInventory();
+        inventoryContents = copyItems(inv.getStorageContents());
+        armorContents = copyItems(inv.getArmorContents());
+        extraContents = copyItems(inv.getExtraContents());
+        heldSlot = inv.getHeldItemSlot();
         updateLastPlayed();
     }
 
     public void loadInventory(Player player) {
-        player.getInventory().clear();
-        player.getInventory().setContents(inventoryContents.clone());
-        player.getInventory().setArmorContents(armorContents.clone());
-        player.getInventory().setExtraContents(extraContents.clone());
+        var inv = player.getInventory();
+        inv.setStorageContents(copyItems(inventoryContents));
+        inv.setArmorContents(copyItems(armorContents));
+        inv.setExtraContents(copyItems(extraContents));
+        inv.setHeldItemSlot(heldSlot);
         updateLastPlayed();
     }
-    
 
     public void updateLastPlayed() {
         this.lastPlayed = System.currentTimeMillis();
@@ -140,72 +149,33 @@ public class PlayerProfile {
 
     public void loadProfile(Player player) {
         loadInventory(player);
-        
-        // IMPORTANT: Set health BEFORE teleporting to avoid health reset issues
-        // First handle the max health attribute to ensure the player can hold the stored health value
-        AttributeInstance maxHealthAttr;
-        maxHealthAttr = player.getAttribute(Attribute.MAX_HEALTH);
-        if (maxHealthAttr != null) {
-            // Remove any existing modifiers for clean state
-            for (AttributeModifier mod : new HashSet<>(maxHealthAttr.getModifiers())) {
-                maxHealthAttr.removeModifier(mod);
-            }
-            
-            // Set base value to vanilla default
-            maxHealthAttr.setBaseValue(20.0);
-            
-            // Apply health bonus from profile stats
-            double healthBonus = stats.getHealth() - 20.0;
-            if (healthBonus > 0) {
-                AttributeModifier healthMod = new AttributeModifier(
-                    UUID.randomUUID(),
-                    "veilcore.max_health",
-                    healthBonus,
-                    AttributeModifier.Operation.ADD_NUMBER
-                );
-                maxHealthAttr.addModifier(healthMod);
-            }
-            
-            // Now set current health to the saved value (capped by max health)
-            double healthToSet = Math.min(stats.getCurrentHealth(), maxHealthAttr.getValue());
-            player.setHealth(healthToSet);
-            
-            if (Main.getInstance().isDebugMode()) {
-                Main.getInstance().getLogger().info("Profile load: set " + player.getName() + "'s health to " + 
-                                healthToSet + "/" + maxHealthAttr.getValue());
-            }
-        }
-        
-        // Now teleport the player after health is set
+        stats.applyToPlayerWithoutHealth(player);
+        resume(player);
         teleportPlayer(player);
-        
-        // Apply health display scale
-        player.setHealthScaled(true);
-        player.setHealthScale(20.0);
-        
-        updateLastPlayed();
+    }
+
+    public void markDead() {
+        awaitingRespawn = true;
+        stats.setCurrentHealth(0);
+    }
+
+    /** On reconnect Paper already has the authoritative inventory, including death drops. */
+    public void resume(Player player) {
+        double saved = stats.getCurrentHealth();
+        var scanner = Main.getInstance().getStatScanManager();
+        scanner.startScanning(player);
+        if (!player.isDead()) {
+            scanner.restoreHealth(player, awaitingRespawn ? stats.getHealth() : saved);
+            awaitingRespawn = false;
+        }
         startPlaytimeSession();
     }
 
     public void saveProfile(Player player) {
         saveInventory(player);
         saveLocation(player);
-        
-        // Important: Update the profile with current values before saving
         stats.updateFromPlayer(player);
-        
-        // CRITICAL: Always explicitly save current health value
-        double currentHealth = player.getHealth();
-        stats.setCurrentHealth(currentHealth);
-        
         updateLastPlayed();
-        endPlaytimeSession();
-        
-        if (Main.getInstance().isDebugMode()) {
-            Main.getInstance().getLogger().info("Profile saved for " + player.getName() + 
-                                    " with health: " + currentHealth + "/" + 
-                                    player.getAttribute(Attribute.MAX_HEALTH).getValue());
-        }
     }
 
     // Getters
