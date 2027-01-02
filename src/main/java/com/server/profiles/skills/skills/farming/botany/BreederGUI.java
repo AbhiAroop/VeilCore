@@ -19,6 +19,9 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import com.server.debug.DebugManager;
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.skills.core.Skill;
 import com.server.profiles.skills.core.SkillProgressionManager;
 import com.server.profiles.skills.core.SkillRegistry;
@@ -41,7 +44,7 @@ public class BreederGUI {
         this.data = data;
         // Clean any corrupted inventory data before setting up GUI
         data.cleanInventory();
-        this.inventory = Bukkit.createInventory(null, 27, "§6§lCrop Breeder");
+        this.inventory = GUIItems.create(GUIType.CROP_BREEDER);
         setupGUI();
     }
     
@@ -56,10 +59,10 @@ public class BreederGUI {
      * Setup the GUI layout
      */
     private void setupGUI() {
-        // Fill with glass panes
-        ItemStack grayPane = createGlassPane(Material.GRAY_STAINED_GLASS_PANE, " ");
+        // Fill with filler panes
+        ItemStack fillerPane = GUIItems.filler();
         for (int i = 0; i < 27; i++) {
-            inventory.setItem(i, grayPane);
+            inventory.setItem(i, fillerPane);
         }
         
         // Clear input slots
@@ -352,7 +355,7 @@ public class BreederGUI {
             Player player = (Player) event.getWhoClicked();
             
             // Check if this is the breeder inventory FIRST
-            if (!event.getView().getTitle().equals("§6§lCrop Breeder")) return;
+            if (!GUIHolder.isType(event.getInventory(), GUIType.CROP_BREEDER)) return;
             
             // DEBUG: Confirm we reached this point
             DebugManager.getInstance().debug(DebugManager.DebugSystem.BREEDING,
@@ -535,7 +538,7 @@ public class BreederGUI {
             if (!(event.getPlayer() instanceof Player)) return;
             Player player = (Player) event.getPlayer();
             
-            if (!event.getView().getTitle().equals("§6§lCrop Breeder")) return;
+            if (!GUIHolder.isType(event.getInventory(), GUIType.CROP_BREEDER)) return;
             
             DebugManager.getInstance().debug(DebugManager.DebugSystem.BREEDING,
                 "[BreederGUI] Closing inventory for " + player.getName() + ", openGUIs size before: " + openGUIs.size());

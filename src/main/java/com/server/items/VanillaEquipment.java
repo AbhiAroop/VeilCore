@@ -171,7 +171,7 @@ public final class VanillaEquipment {
     }
 
     // VeilCore handles damage, armor and attack speed. Keep other effects such as knockback resistance.
-    private static ItemStack withoutVanillaBonuses(ItemStack item, boolean legacy) {
+    static ItemStack withoutVanillaBonuses(ItemStack item, boolean legacy) {
         var attributes = item.getData(DataComponentTypes.ATTRIBUTE_MODIFIERS);
         if (attributes == null || attributes.modifiers().isEmpty()) return item;
         var kept = ItemAttributeModifiers.itemAttributes();

@@ -8,6 +8,7 @@ import java.util.Set;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -16,6 +17,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.metadata.FixedMetadataValue;
 
 import com.server.Main;
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.skills.core.Skill;
@@ -68,11 +71,12 @@ public class ConfirmationGUI {
         final int RESET_COST = 10000; // Cost in Premium Units
         
         // Create inventory
-        Inventory gui = Bukkit.createInventory(null, 27, GUI_TITLE_PREFIX + "Reset " + skill.getDisplayName() + " Tree");
+        Inventory gui = GUIItems.create(GUIType.RESET_TREE);
         
         // Add info item
-        ItemStack infoItem = new ItemStack(Material.BOOK);
+        ItemStack infoItem = new ItemStack(Material.PAPER);
         ItemMeta infoMeta = infoItem.getItemMeta();
+        infoMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         infoMeta.setDisplayName(ChatColor.GOLD + "Reset Skill Tree");
         List<String> infoLore = new ArrayList<>();
         infoLore.add(ChatColor.GRAY + "You are about to reset your");
@@ -95,9 +99,9 @@ public class ConfirmationGUI {
         gui.setItem(13, infoItem);
         
         // Add confirm button (only enabled if player has enough Premium Units)
-        Material confirmMaterial = premiumUnits >= RESET_COST ? Material.LIME_WOOL : Material.BARRIER;
-        ItemStack confirmItem = new ItemStack(confirmMaterial);
+        ItemStack confirmItem = new ItemStack(Material.PAPER);
         ItemMeta confirmMeta = confirmItem.getItemMeta();
+        confirmMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         confirmMeta.setDisplayName(premiumUnits >= RESET_COST ? ChatColor.GREEN + "Confirm Reset" : ChatColor.RED + "Not Enough Premium Units");
         List<String> confirmLore = new ArrayList<>();
         
@@ -124,8 +128,9 @@ public class ConfirmationGUI {
         gui.setItem(11, confirmItem);
         
         // Add cancel button
-        ItemStack cancelItem = new ItemStack(Material.RED_WOOL);
+        ItemStack cancelItem = new ItemStack(Material.PAPER);
         ItemMeta cancelMeta = cancelItem.getItemMeta();
+        cancelMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         cancelMeta.setDisplayName(ChatColor.RED + "Cancel");
         List<String> cancelLore = new ArrayList<>();
         cancelLore.add(ChatColor.GRAY + "Click to cancel the reset");
@@ -167,16 +172,7 @@ public class ConfirmationGUI {
      * Fill empty slots with filler items
      */
     private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta fillerMeta = filler.getItemMeta();
-        fillerMeta.setDisplayName(" ");
-        filler.setItemMeta(fillerMeta);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        GUIItems.fillEmpty(gui);
     }
     
     /**

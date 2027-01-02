@@ -88,7 +88,7 @@ public class CombatListener implements Listener {
         }
         
         // Get the attack charge progression
-        float chargePercent = player.getAttackCooldown();
+        float chargePercent = plugin.getStatScanManager().getAttackCharge(event, player);
         
         // Determine if attack is fully charged (chargePercent is very close to 1.0)
         boolean isFullyCharged = chargePercent >= 0.9f;

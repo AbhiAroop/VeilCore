@@ -52,8 +52,20 @@ public class GiveItemCommand implements CommandExecutor, TabCompleter {
         // Add fishing rods
         itemCreators.put("bamboorod", CustomItems::createBambooRod);
         itemCreators.put("bamboo", CustomItems::createBambooRod);
-        
-        // Add more items as they are created
+
+        // Starter weapons
+        itemCreators.put("greatsword", CustomItems::createRecruitsGreatsword);
+        itemCreators.put("recruitsgreatsword", CustomItems::createRecruitsGreatsword);
+        itemCreators.put("dagger", CustomItems::createCutpurseDagger);
+        itemCreators.put("cutpursedagger", CustomItems::createCutpurseDagger);
+        itemCreators.put("woodcuttersaxe", CustomItems::createWoodcuttersAxe);
+        itemCreators.put("mallet", CustomItems::createMossrockMallet);
+        itemCreators.put("mossrockmallet", CustomItems::createMossrockMallet);
+        itemCreators.put("scythe", CustomItems::createFarmhandsScythe);
+        itemCreators.put("farmhandsscythe", CustomItems::createFarmhandsScythe);
+        itemCreators.put("greenwoodbow", CustomItems::createGreenwoodBow);
+        itemCreators.put("crossbow", CustomItems::createTinkersCrossbow);
+        itemCreators.put("tinkerscrossbow", CustomItems::createTinkersCrossbow);
         
     }
     

@@ -9,6 +9,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.skills.core.Skill;
 import com.server.profiles.skills.core.SkillRegistry;
 
@@ -22,10 +24,9 @@ public class SkillTreeGUIListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player)) return;
         
         Player player = (Player) event.getWhoClicked();
-        String title = event.getView().getTitle();
-        
+
         // Cancel all clicks in skill tree GUI
-        if (title.startsWith(SkillTreeGUI.GUI_TITLE_PREFIX)) {
+        if (GUIHolder.isType(event.getInventory(), GUIType.SKILL_TREE)) {
             event.setCancelled(true);
             
             // Handle clicks on items
@@ -71,9 +72,15 @@ public class SkillTreeGUIListener implements Listener {
             
             // Check if this is the reset button
             if (isResetButton(clickedItem)) {
-                // Extract skill name from title
-                String skillName = title.substring(SkillTreeGUI.GUI_TITLE_PREFIX.length());
-                SkillTreeGUI.handleResetClick(player, skillName);
+                String skillId = getSkillIdFromBackButton(clickedItem);
+                if (skillId == null) skillId = getSkillIdFromBackButton(event.getInventory().getItem(45));
+                if (skillId != null) {
+                    Skill skill = SkillRegistry.getInstance().getSkill(skillId);
+                    if (skill != null) {
+                        SkillTreeGUI.handleResetClick(player, skill.getDisplayName());
+                        return;
+                    }
+                }
                 return;
             }
             
@@ -165,10 +172,9 @@ public class SkillTreeGUIListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player)) return;
         
         Player player = (Player) event.getWhoClicked();
-        String title = event.getView().getTitle();
-        
+
         // Check if this is a confirmation GUI
-        if (title.startsWith(ConfirmationGUI.GUI_TITLE_PREFIX)) {
+        if (GUIHolder.isType(event.getInventory(), GUIType.RESET_TREE)) {
             event.setCancelled(true);
             
             // Handle clicks on items
@@ -185,18 +191,16 @@ public class SkillTreeGUIListener implements Listener {
                 ConfirmationGUI.handleConfirmAction(player, clickedItem);
                 player.closeInventory();
             } else if (itemName.equals(ChatColor.RED + "Cancel")) {
-                // Handle cancel button click - just close the inventory
                 player.closeInventory();
-                
-                // Extract skill name from title
-                String skillName = title.substring(ConfirmationGUI.GUI_TITLE_PREFIX.length() + "Reset ".length());
-                skillName = skillName.replace(" Tree", ""); // Remove " Tree" suffix
-                
-                // Find the skill
-                Skill skill = findSkillByDisplayName(skillName);
-                if (skill != null) {
-                    // Reopen the skill tree GUI
-                    SkillTreeGUI.openSkillTreeGUI(player, skill);
+
+                // Extract skill ID from the confirm button's lore (slot 10)
+                ItemStack confirmItem = event.getInventory().getItem(10);
+                String skillId = getSkillIdFromBackButton(confirmItem);
+                if (skillId != null) {
+                    Skill skill = SkillRegistry.getInstance().getSkill(skillId);
+                    if (skill != null) {
+                        SkillTreeGUI.openSkillTreeGUI(player, skill);
+                    }
                 }
             }
         }

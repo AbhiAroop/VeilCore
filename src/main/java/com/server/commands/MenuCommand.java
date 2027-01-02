@@ -131,48 +131,19 @@ public class MenuCommand implements CommandExecutor {
         pane.setItemMeta(meta);
         return pane;
     }
-    
+
     /**
-     * Create a decorative border for a menu with alternating colors
+     * Create a decorative border for a menu using custom GUI textures
      */
     public static void createBorder(Inventory menu) {
-        ItemStack bluePane = createGlassPane(Material.BLUE_STAINED_GLASS_PANE);
-        ItemStack lightBluePane = createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
-        ItemStack cornerPane = createGlassPane(Material.CYAN_STAINED_GLASS_PANE);
-        
-        int size = menu.getSize();
-        int rows = size / 9;
-        
-        // Set corners
-        menu.setItem(0, cornerPane);
-        menu.setItem(8, cornerPane);
-        menu.setItem(size - 9, cornerPane);
-        menu.setItem(size - 1, cornerPane);
-        
-        // Top and bottom borders with alternating colors
-        for (int i = 1; i < 8; i++) {
-            menu.setItem(i, i % 2 == 0 ? bluePane : lightBluePane);
-            menu.setItem(size - 9 + i, i % 2 == 0 ? bluePane : lightBluePane);
-        }
-        
-        // Side borders
-        for (int i = 1; i < rows - 1; i++) {
-            menu.setItem(i * 9, i % 2 == 0 ? lightBluePane : bluePane);
-            menu.setItem(i * 9 + 8, i % 2 == 0 ? lightBluePane : bluePane);
-        }
+        com.server.gui.GUIItems.applyBorder(menu, "blue");
     }
-    
+
     /**
-     * Fill empty inventory slots with black glass panes
+     * Fill empty inventory slots with custom filler texture
      */
     public static void fillEmptySlots(Inventory menu) {
-        ItemStack filler = createGlassPane(Material.BLACK_STAINED_GLASS_PANE);
-        
-        for (int i = 0; i < menu.getSize(); i++) {
-            if (menu.getItem(i) == null) {
-                menu.setItem(i, filler);
-            }
-        }
+        com.server.gui.GUIItems.fillEmpty(menu);
     }
     
     /**

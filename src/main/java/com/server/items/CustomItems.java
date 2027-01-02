@@ -53,7 +53,21 @@ public final class CustomItems {
         FORGED(Material.CARROT_ON_A_STICK, 213005, "§7§lForged Copper Pickaxe", ItemRarity.BASIC, "Pickaxe",
                 "Perfectly balanced after a hundred blows\non the smith’s anvil.", null, b -> b.physicalDamage(7).miningSpeed(.3).miningFortune(7)),
         BAMBOO(Material.FISHING_ROD, 240001, "§a§lBamboo Rod", ItemRarity.BASIC, "Fishing Rod",
-                "The bamboo bends until the line sings.", null, b -> b.physicalDamage(3).lurePotency(1));
+                "The bamboo bends until the line sings.", null, b -> b.physicalDamage(3).lurePotency(1)),
+        GREATSWORD(StarterWeapon.GREATSWORD, "§7§lRecruit's Greatsword", "Greatsword",
+                "Standard issue for any recruit brave enough to lift it.", null, b -> b.physicalDamage(8).critDamage(0.1)),
+        DAGGER(StarterWeapon.DAGGER, "§7§lCutpurse Dagger", "Dagger",
+                "A silent partner in the night.", null, b -> b.physicalDamage(4).critChance(5)),
+        AXE(StarterWeapon.AXE, "§7§lWoodcutter's Axe", "Axe",
+                "Built for timber, used for trouble.", null, b -> b.physicalDamage(6)),
+        MALLET(StarterWeapon.MALLET, "§7§lMossrock Mallet", "Hammer",
+                "Carved from a boulder that refused to split.", null, b -> b.physicalDamage(10)),
+        SCYTHE(StarterWeapon.SCYTHE, "§7§lFarmhand's Scythe", "Scythe",
+                "Still smells of wheat and old seasons.", null, b -> b.physicalDamage(5).farmingFortune(2)),
+        BOW(StarterWeapon.BOW, "§a§lGreenwood Bow", "Bow",
+                "The heartwood bends but never breaks.", null, b -> b.rangedDamage(6)),
+        CROSSBOW(StarterWeapon.CROSSBOW, "§7§lTinker's Crossbow", "Crossbow",
+                "Gears, bolts, and a little too much kick.", null, b -> b.rangedDamage(8));
 
         final Material material;
         final int model;
@@ -63,9 +77,21 @@ public final class CustomItems {
         final String description;
         final String ability;
         final UnaryOperator<ItemStatData.Builder> stats;
+        final StarterWeapon weapon;
+
+        Gear(StarterWeapon weapon, String name, String kind, String description, String ability,
+                UnaryOperator<ItemStatData.Builder> stats) {
+            this(weapon.material, weapon.id, name, ItemRarity.BASIC, kind, description, ability, stats, weapon);
+        }
 
         Gear(Material material, int model, String name, ItemRarity rarity, String kind,
                 String description, String ability, UnaryOperator<ItemStatData.Builder> stats) {
+            this(material, model, name, rarity, kind, description, ability, stats, null);
+        }
+
+        Gear(Material material, int model, String name, ItemRarity rarity, String kind,
+                String description, String ability, UnaryOperator<ItemStatData.Builder> stats, StarterWeapon weapon) {
+            this.weapon = weapon;
             this.material = material;
             this.model = model;
             this.name = name;
@@ -92,7 +118,7 @@ public final class CustomItems {
             item.setItemMeta(meta);
             if (stats != null) item = stats.apply(new ItemStatData.Builder(item)).build();
             writeLore(item, List.of());
-            return item;
+            return weapon == null ? item : weapon.apply(item);
         }
 
         void writeLore(ItemStack item, List<Component> extra) {
@@ -131,19 +157,34 @@ public final class CustomItems {
         if (model == null || model.floats().isEmpty()) return null;
         float id = model.floats().getFirst();
         for (Gear gear : GEAR) {
-            if (item.getType() == gear.material && id == gear.model) return gear;
+            if (id != gear.model) continue;
+            if (item.getType() == gear.material ||
+                    (gear.weapon != null && item.getType() == Material.CARROT_ON_A_STICK)) return gear;
         }
         return null;
     }
 
+    static StarterWeapon starterWeapon(ItemStack item) {
+        if (item == null || item.getType().isAir()) return null;
+        Gear gear = find(item);
+        return gear == null ? null : gear.weapon;
+    }
+
+    private static boolean outdatedLore(ItemStack item) {
+        return !item.hasData(DataComponentTypes.LORE)
+                || item.getPersistentDataContainer().getOrDefault(LORE_VERSION, PersistentDataType.INTEGER, 0) != VERSION;
+    }
+
     static boolean needsLore(ItemStack item) {
-        return find(item) != null && (!item.hasData(DataComponentTypes.LORE)
-                || item.getPersistentDataContainer().getOrDefault(LORE_VERSION, PersistentDataType.INTEGER, 0) != VERSION);
+        Gear gear = find(item);
+        return gear != null && (outdatedLore(item) || (gear.weapon != null && gear.weapon.needsUpgrade(item)));
     }
 
     static ItemStack upgradeLore(ItemStack item) {
-        if (!needsLore(item)) return item;
         Gear gear = find(item);
+        if (gear == null) return item;
+        if (gear.weapon != null && gear.weapon.needsUpgrade(item)) item = gear.weapon.apply(item.clone());
+        if (!outdatedLore(item)) return item;
         var meta = item.getItemMeta();
         List<Component> extra = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
         // Older templates ended with a dark gray flavor paragraph followed by an empty line.
@@ -196,4 +237,11 @@ public final class CustomItems {
     public static ItemStack createCopperheadPickaxe() { return Gear.COPPER.create(); }
     public static ItemStack createForgedCopperPickaxe() { return Gear.FORGED.create(); }
     public static ItemStack createBambooRod() { return Gear.BAMBOO.create(); }
+    public static ItemStack createRecruitsGreatsword() { return Gear.GREATSWORD.create(); }
+    public static ItemStack createCutpurseDagger() { return Gear.DAGGER.create(); }
+    public static ItemStack createWoodcuttersAxe() { return Gear.AXE.create(); }
+    public static ItemStack createMossrockMallet() { return Gear.MALLET.create(); }
+    public static ItemStack createFarmhandsScythe() { return Gear.SCYTHE.create(); }
+    public static ItemStack createGreenwoodBow() { return Gear.BOW.create(); }
+    public static ItemStack createTinkersCrossbow() { return Gear.CROSSBOW.create(); }
 }

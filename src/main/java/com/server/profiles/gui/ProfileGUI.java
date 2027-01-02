@@ -3,9 +3,9 @@ package com.server.profiles.gui;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
@@ -15,6 +15,9 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
+import com.server.gui.GUIItems;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.utils.CurrencyFormatter;
@@ -24,43 +27,40 @@ import com.server.utils.CurrencyFormatter;
  */
 public class ProfileGUI {
     
-    // Constants for GUI titles (used by GUIListener to prevent item removal)
-    public static final String PLAYER_MENU_TITLE = ChatColor.GOLD + "✦ " + ChatColor.AQUA + "Player Menu" + ChatColor.GOLD + " ✦";
-    public static final String PROFILE_SELECTION_TITLE = ChatColor.GOLD + "✦ " + ChatColor.AQUA + "Profile Selection" + ChatColor.GOLD + " ✦";
+    // Legacy title constants kept for any external references
+    @Deprecated public static final String PLAYER_MENU_TITLE = "Player Menu";
+    @Deprecated public static final String PROFILE_SELECTION_TITLE = "Profile Selection";
     
     /**
      * Open the profile selector GUI
      */
     public static void openProfileSelector(Player player) {
-        // Create inventory with enhanced title and larger size (45 slots) for better symmetry
-        Inventory gui = Bukkit.createInventory(null, 45, PROFILE_SELECTION_TITLE);
-        
+        // Create inventory using font-based GUI system (54 slots / 6 rows)
+        Inventory gui = GUIItems.create(GUIType.PROFILE_SELECTION);
+
         // Get player profiles
         PlayerProfile[] profiles = ProfileManager.getInstance().getProfiles(player.getUniqueId());
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
 
-        // Add decorative border
-        createBorder(gui);
-        
-        // Add info item at the top center
-        ItemStack infoItem = createInfoItem(player, profiles);
-        gui.setItem(4, infoItem);
-        
-        // Add profile slots in a more centralized layout (row 2, centered)
-        // Now using slots 13, 22, 31 for a vertical centered layout
+        // Profile head items in 2nd row centre column of each profile area
+        // Profile 1 area: slots [0,1,2,9,10,11,18,19,20,27,28,29,36,37,38] -> head in slot 10
+        // Profile 2 area: slots [3,4,5,12,13,14,21,22,23,30,31,32,39,40,41] -> head in slot 13
+        // Profile 3 area: slots [6,7,8,15,16,17,24,25,26,33,34,35,42,43,44] -> head in slot 16
+        int[] profileHeadSlots = {10, 13, 16};
         for (int i = 0; i < 3; i++) {
             if (profiles[i] != null) {
-                gui.setItem(13 + (i * 9), createProfileItem(profiles[i], i == activeSlot));
+                gui.setItem(profileHeadSlots[i], createProfileItem(profiles[i], activeSlot != null && i == activeSlot));
             } else {
-                gui.setItem(13 + (i * 9), createEmptyProfileSlot(i + 1));
+                gui.setItem(profileHeadSlots[i], createEmptyProfileSlot(i + 1));
             }
         }
-        
-        // Add help button at the bottom right
-        ItemStack helpButton = new ItemStack(Material.BOOK);
+
+        // Add help button (slot 53)
+        ItemStack helpButton = new ItemStack(Material.PAPER);
         ItemMeta helpMeta = helpButton.getItemMeta();
+        helpMeta.setItemModel(INVISIBLE);
         helpMeta.setDisplayName(ChatColor.YELLOW + "Help & Information");
-        
+
         List<String> helpLore = new ArrayList<>();
         helpLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         helpLore.add(ChatColor.GRAY + "• " + ChatColor.WHITE + "Click on a profile to select it");
@@ -69,24 +69,25 @@ public class ProfileGUI {
         helpLore.add("");
         helpLore.add(ChatColor.GRAY + "You can have up to 3 separate profiles");
         helpLore.add(ChatColor.GRAY + "Each with their own progress and inventory.");
-        
+
         helpMeta.setLore(helpLore);
         helpButton.setItemMeta(helpMeta);
-        gui.setItem(42, helpButton);
-        
-        // Add back button (bottom left)
-        ItemStack backButton = new ItemStack(Material.ARROW);
+        gui.setItem(53, helpButton);
+
+        // Add back button (slot 45)
+        ItemStack backButton = new ItemStack(Material.PAPER);
         ItemMeta backMeta = backButton.getItemMeta();
+        backMeta.setItemModel(INVISIBLE);
         backMeta.setDisplayName(ChatColor.RED + "« Back to Menu");
         backButton.setItemMeta(backMeta);
-        gui.setItem(36, backButton);
-        
-        // Fill empty slots
-        fillEmptySlots(gui);
+        gui.setItem(45, backButton);
+
+        // Fill empty slots with blank items
+        GUIItems.fillBlank(gui);
 
         // Play sound effect
         player.playSound(player.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, 0.5f, 1.0f);
-        
+
         // Open inventory
         player.openInventory(gui);
     }
@@ -189,8 +190,9 @@ public class ProfileGUI {
      * Create an item for an empty profile slot
      */
     private static ItemStack createEmptyProfileSlot(int slot) {
-        ItemStack item = new ItemStack(Material.LIME_STAINED_GLASS_PANE); // Changed to LIME for better visibility
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(INVISIBLE);
         meta.setDisplayName(ChatColor.GREEN + "✦ Create New Profile ✦");
         
         List<String> lore = new ArrayList<>();
@@ -202,9 +204,6 @@ public class ProfileGUI {
         lore.add(ChatColor.GRAY + "with default stats and equipment.");
         
         meta.setLore(lore);
-        // Add glow effect for better visibility
-        meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         item.setItemMeta(meta);
         return item;
     }
@@ -213,25 +212,22 @@ public class ProfileGUI {
      * Open the main player menu
      */
     public static void openMainMenu(Player player) {
-        // Create inventory with enhanced title
-        Inventory menu = Bukkit.createInventory(null, 36, PLAYER_MENU_TITLE);
+        // Create inventory using font-based GUI system (54 slots / 6 rows)
+        Inventory menu = GUIItems.create(GUIType.PLAYER_MENU);
 
-        // Add decorative border
-        createBorder(menu);
-        
-        // Add player head in the center top
+        // Player head item
         ItemStack playerHead = createPlayerHeadItem(player);
-        menu.setItem(4, playerHead);
 
-        // Create Profile Selection button (Book)
-        ItemStack profileButton = new ItemStack(Material.BOOK);
+        // Create Profile Selection button -> profiles area (primary slot 21)
+        ItemStack profileButton = new ItemStack(Material.PAPER);
         ItemMeta profileMeta = profileButton.getItemMeta();
+        profileMeta.setItemModel(INVISIBLE);
         profileMeta.setDisplayName(ChatColor.GOLD + "Profile Selection");
-        
+
         List<String> profileLore = new ArrayList<>();
         profileLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         profileLore.add(ChatColor.GRAY + "Manage your player profiles");
-        
+
         // Count active profiles
         int activeProfiles = 0;
         PlayerProfile[] profiles = ProfileManager.getInstance().getProfiles(player.getUniqueId());
@@ -240,19 +236,20 @@ public class ProfileGUI {
                 activeProfiles++;
             }
         }
-        
+
         profileLore.add(ChatColor.GRAY + "Current Profiles: " + ChatColor.YELLOW + activeProfiles + "/3");
         profileLore.add("");
         profileLore.add(ChatColor.YELLOW + "Click to open profile manager");
-        
+
         profileMeta.setLore(profileLore);
         profileButton.setItemMeta(profileMeta);
 
-        // Create Stats View button (Nether Star)
-        ItemStack statsButton = new ItemStack(Material.NETHER_STAR);
+        // Create Stats View button -> stats area (primary slot 3)
+        ItemStack statsButton = new ItemStack(Material.PAPER);
         ItemMeta statsMeta = statsButton.getItemMeta();
+        statsMeta.setItemModel(INVISIBLE);
         statsMeta.setDisplayName(ChatColor.AQUA + "Player Stats");
-        
+
         List<String> statsLore = new ArrayList<>();
         statsLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         statsLore.add(ChatColor.GRAY + "View your current profile stats");
@@ -263,15 +260,16 @@ public class ProfileGUI {
         statsLore.add(ChatColor.GRAY + "• " + ChatColor.WHITE + "Mining & Resources");
         statsLore.add("");
         statsLore.add(ChatColor.YELLOW + "Click to view detailed stats");
-        
+
         statsMeta.setLore(statsLore);
         statsButton.setItemMeta(statsMeta);
-        
-        // Create Skills button (Experience Bottle)
-        ItemStack skillsButton = new ItemStack(Material.EXPERIENCE_BOTTLE);
+
+        // Create Skills button -> skills area (primary slot 5)
+        ItemStack skillsButton = new ItemStack(Material.PAPER);
         ItemMeta skillsMeta = skillsButton.getItemMeta();
+        skillsMeta.setItemModel(INVISIBLE);
         skillsMeta.setDisplayName(ChatColor.GREEN + "Skills Menu");
-        
+
         List<String> skillsLore = new ArrayList<>();
         skillsLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         skillsLore.add(ChatColor.GRAY + "View and manage your skills");
@@ -281,22 +279,32 @@ public class ProfileGUI {
         skillsLore.add(ChatColor.GRAY + "• " + ChatColor.WHITE + "Earn rewards");
         skillsLore.add("");
         skillsLore.add(ChatColor.YELLOW + "Click to view skills");
-        
+
         skillsMeta.setLore(skillsLore);
         skillsButton.setItemMeta(skillsMeta);
-        
-        // Create Currency Display button (Gold Ingot)
-        ItemStack currencyButton = new ItemStack(Material.GOLD_INGOT);
-        ItemMeta currencyMeta = currencyButton.getItemMeta();
-        currencyMeta.setDisplayName(ChatColor.YELLOW + "Currency Balances");
-        
-        // Get profile currencies
+
+        // Create Cosmetics button -> cosmetics area (primary slot 7)
+        ItemStack cosmeticsButton = new ItemStack(Material.PAPER);
+        ItemMeta cosmeticsMeta = cosmeticsButton.getItemMeta();
+        cosmeticsMeta.setItemModel(INVISIBLE);
+        cosmeticsMeta.setDisplayName(ChatColor.LIGHT_PURPLE + "Cosmetics");
+
+        List<String> cosmeticsLore = new ArrayList<>();
+        cosmeticsLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
+        cosmeticsLore.add(ChatColor.GRAY + "Customize your appearance");
+        cosmeticsLore.add("");
+        cosmeticsLore.add(ChatColor.YELLOW + "Click to open cosmetics");
+
+        cosmeticsMeta.setLore(cosmeticsLore);
+        cosmeticsButton.setItemMeta(cosmeticsMeta);
+
+        // Create Currency Display buttons
+        Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
         int units = 0;
         int premiumUnits = 0;
         int essence = 0;
         int bits = 0;
-        
-        Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
+
         if (activeSlot != null) {
             PlayerProfile profile = ProfileManager.getInstance().getProfiles(player.getUniqueId())[activeSlot];
             if (profile != null) {
@@ -306,38 +314,87 @@ public class ProfileGUI {
                 bits = profile.getBits();
             }
         }
-        
-        // Format currency values
-        List<String> currencyLore = new ArrayList<>();
-        currencyLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
-        currencyLore.add(ChatColor.GRAY + "Your current balances:");
-        currencyLore.add("");
-        currencyLore.add(ChatColor.GOLD + "» " + ChatColor.YELLOW + "Units: " + 
-                         ChatColor.WHITE + CurrencyFormatter.formatUnits(units));
-        currencyLore.add(ChatColor.LIGHT_PURPLE + "» " + ChatColor.LIGHT_PURPLE + "Premium Units: " + 
-                         ChatColor.WHITE + CurrencyFormatter.formatPremiumUnits(premiumUnits));
-        currencyLore.add(ChatColor.AQUA + "» " + ChatColor.AQUA + "Essence: " + 
-                         ChatColor.WHITE + CurrencyFormatter.formatEssence(essence));
-        currencyLore.add(ChatColor.GREEN + "» " + ChatColor.GREEN + "Bits: " + 
-                         ChatColor.WHITE + CurrencyFormatter.formatBits(bits));
-        currencyLore.add("");
-        currencyLore.add(ChatColor.GRAY + "Use " + ChatColor.YELLOW + "/balance" + 
-                         ChatColor.GRAY + " to check currencies");
-        currencyLore.add(ChatColor.GRAY + "Use " + ChatColor.YELLOW + "/pay" + 
-                         ChatColor.GRAY + " to transfer Units/Premium");
-        
-        currencyMeta.setLore(currencyLore);
-        currencyButton.setItemMeta(currencyMeta);
 
-        // Add buttons in a diamond pattern for better visual appeal
-        menu.setItem(11, profileButton);   // Top left
-        menu.setItem(15, statsButton);     // Top right
-        menu.setItem(21, skillsButton);    // Bottom left
-        menu.setItem(23, currencyButton);  // Bottom right
-        
-        // Fill remaining empty slots
-        fillEmptySlots(menu);
-        
+        // Units button (primary slot 45)
+        ItemStack unitsButton = new ItemStack(Material.PAPER);
+        ItemMeta unitsMeta = unitsButton.getItemMeta();
+        unitsMeta.setItemModel(INVISIBLE);
+        unitsMeta.setDisplayName(ChatColor.YELLOW + "Units");
+        List<String> unitsLore = new ArrayList<>();
+        unitsLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
+        unitsLore.add(ChatColor.GOLD + "» " + ChatColor.WHITE + CurrencyFormatter.formatUnits(units));
+        unitsMeta.setLore(unitsLore);
+        unitsButton.setItemMeta(unitsMeta);
+
+        // Premium button (primary slot 47)
+        ItemStack premiumButton = new ItemStack(Material.PAPER);
+        ItemMeta premiumMeta = premiumButton.getItemMeta();
+        premiumMeta.setItemModel(INVISIBLE);
+        premiumMeta.setDisplayName(ChatColor.LIGHT_PURPLE + "Premium Units");
+        List<String> premiumLore = new ArrayList<>();
+        premiumLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
+        premiumLore.add(ChatColor.LIGHT_PURPLE + "» " + ChatColor.WHITE + CurrencyFormatter.formatPremiumUnits(premiumUnits));
+        premiumMeta.setLore(premiumLore);
+        premiumButton.setItemMeta(premiumMeta);
+
+        // Essence button (primary slot 49)
+        ItemStack essenceButton = new ItemStack(Material.PAPER);
+        ItemMeta essenceMeta = essenceButton.getItemMeta();
+        essenceMeta.setItemModel(INVISIBLE);
+        essenceMeta.setDisplayName(ChatColor.AQUA + "Essence");
+        List<String> essenceLore = new ArrayList<>();
+        essenceLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
+        essenceLore.add(ChatColor.AQUA + "» " + ChatColor.WHITE + CurrencyFormatter.formatEssence(essence));
+        essenceMeta.setLore(essenceLore);
+        essenceButton.setItemMeta(essenceMeta);
+
+        // Bits button (primary slot 51)
+        ItemStack bitsButton = new ItemStack(Material.PAPER);
+        ItemMeta bitsMeta = bitsButton.getItemMeta();
+        bitsMeta.setItemModel(INVISIBLE);
+        bitsMeta.setDisplayName(ChatColor.GREEN + "Bits");
+        List<String> bitsLore = new ArrayList<>();
+        bitsLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
+        bitsLore.add(ChatColor.GREEN + "» " + ChatColor.WHITE + CurrencyFormatter.formatBits(bits));
+        bitsMeta.setLore(bitsLore);
+        bitsButton.setItemMeta(bitsMeta);
+
+        // Create Island button
+        ItemStack islandButton = new ItemStack(Material.PAPER);
+        ItemMeta islandMeta = islandButton.getItemMeta();
+        islandMeta.setItemModel(INVISIBLE);
+        islandMeta.setDisplayName(ChatColor.GREEN + "Island Menu");
+        List<String> islandLore = new ArrayList<>();
+        islandLore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
+        islandLore.add(ChatColor.GRAY + "Manage your island");
+        islandLore.add("");
+        islandLore.add(ChatColor.YELLOW + "Click to open island menu");
+        islandMeta.setLore(islandLore);
+        islandButton.setItemMeta(islandMeta);
+
+        // Close button
+        ItemStack closeButton = new ItemStack(Material.PAPER);
+        ItemMeta closeMeta = closeButton.getItemMeta();
+        closeMeta.setItemModel(INVISIBLE);
+        closeMeta.setDisplayName(ChatColor.RED + "Close");
+        closeButton.setItemMeta(closeMeta);
+
+        // Place items in ALL slots of each texture region
+        for (int s : new int[]{0,1,2,9,10,11,18,19,20,27,28,29}) menu.setItem(s, playerHead);
+        for (int s : new int[]{3,4,12,13}) menu.setItem(s, statsButton);
+        for (int s : new int[]{5,6,14,15}) menu.setItem(s, skillsButton);
+        for (int s : new int[]{7,8,16,17}) menu.setItem(s, cosmeticsButton);
+        for (int s : new int[]{21,22,30,31}) menu.setItem(s, profileButton);
+        for (int s : new int[]{23,24,25,26,32,33,34,35}) menu.setItem(s, islandButton);
+        for (int s : new int[]{45,46}) menu.setItem(s, unitsButton);
+        for (int s : new int[]{47,48}) menu.setItem(s, premiumButton);
+        for (int s : new int[]{49,50}) menu.setItem(s, essenceButton);
+        for (int s : new int[]{51,52}) menu.setItem(s, bitsButton);
+        menu.setItem(53, closeButton);
+
+        // Fill remaining empty slots with blank items
+        GUIItems.fillBlank(menu);
+
         // Play sound effect
         player.playSound(player.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, 0.5f, 1.0f);
 
@@ -348,10 +405,12 @@ public class ProfileGUI {
     /**
      * Create a player head item with player info including real-time playtime
      */
+    private static final NamespacedKey INVISIBLE = NamespacedKey.fromString("veilcore:blank");
+
     private static ItemStack createPlayerHeadItem(Player player) {
-        ItemStack item = new ItemStack(Material.PLAYER_HEAD);
-        SkullMeta meta = (SkullMeta) item.getItemMeta();
-        meta.setOwningPlayer(player);
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(INVISIBLE);
         meta.setDisplayName(ChatColor.GOLD + "✦ " + ChatColor.AQUA + player.getName() + "'s Profile" + ChatColor.GOLD + " ✦");
         
         // Get active profile information
@@ -405,9 +464,6 @@ public class ProfileGUI {
         lore.add(ChatColor.GRAY + "Use the buttons below to navigate.");
         
         meta.setLore(lore);
-        // Add glow effect for visual appeal
-        meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         item.setItemMeta(meta);
         return item;
     }
@@ -483,59 +539,5 @@ public class ProfileGUI {
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
-    }
-    
-    /**
-     * Create a decorative border for the GUI
-     */
-    private static void createBorder(Inventory gui) {
-        ItemStack bluePaneLight = createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
-        ItemStack bluePaneDark = createGlassPane(Material.BLUE_STAINED_GLASS_PANE);
-        ItemStack corner = createGlassPane(Material.CYAN_STAINED_GLASS_PANE);
-        
-        int size = gui.getSize();
-        int rows = size / 9;
-        
-        // Set corners
-        gui.setItem(0, corner);
-        gui.setItem(8, corner);
-        gui.setItem(size - 9, corner);
-        gui.setItem(size - 1, corner);
-        
-        // Top and bottom borders with alternating colors
-        for (int i = 1; i < 8; i++) {
-            gui.setItem(i, i % 2 == 0 ? bluePaneDark : bluePaneLight);
-            gui.setItem(size - 9 + i, i % 2 == 0 ? bluePaneDark : bluePaneLight);
-        }
-        
-        // Side borders
-        for (int i = 1; i < rows - 1; i++) {
-            gui.setItem(i * 9, i % 2 == 0 ? bluePaneLight : bluePaneDark);
-            gui.setItem(i * 9 + 8, i % 2 == 0 ? bluePaneLight : bluePaneDark);
-        }
-    }
-    
-    /**
-     * Create a glass pane with an empty name
-     */
-    private static ItemStack createGlassPane(Material material) {
-        ItemStack pane = new ItemStack(material);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(" ");
-        pane.setItemMeta(meta);
-        return pane;
-    }
-    
-    /**
-     * Fill empty slots with black glass panes
-     */
-    private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = createGlassPane(Material.BLACK_STAINED_GLASS_PANE);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
     }
 }

@@ -5,11 +5,14 @@ import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.data.PlayerIsland;
 import com.server.islands.managers.IslandManager;
 
@@ -52,24 +55,29 @@ public class IslandSettingsGUI {
                     islandManager.getPlugin().getLogger().info("[Island] [Settings GUI] Opening for player " + player.getName() + ", visitorsEnabled=" + island.isVisitorsEnabled() + ", pvpEnabled=" + island.isPvpEnabled());
                     
                     Bukkit.getScheduler().runTask(islandManager.getPlugin(), () -> {
-                        Inventory gui = Bukkit.createInventory(null, 54, Component.text(GUI_TITLE));
+                        Inventory gui = GUIItems.create(GUIType.ISLAND_SETTINGS);
                         
                         // Add borders
                         addBorders(gui);
                         
-                        // Island Name (slot 13)
-                        gui.setItem(13, createNameChangeItem(island));
-                        
-                        // PVP Toggle (slot 20)
-                        gui.setItem(20, createPvPToggleItem(island));
-                        
-                        // Visitor Access Toggle (slot 24)
+                        // Island Name - region: rename [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]
+                        ItemStack nameItem = createNameChangeItem(island);
+                        for (int s : new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}) gui.setItem(s, nameItem);
+
+                        // PVP Toggle - region: pvp [18,19,20,21,27,28,29,30,36,37,38,39]
+                        ItemStack pvpItem = createPvPToggleItem(island);
+                        for (int s : new int[]{18, 19, 20, 21, 27, 28, 29, 30, 36, 37, 38, 39}) gui.setItem(s, pvpItem);
+
+                        // Visitor Access Toggle - region: visitors [23,24,25,26,32,33,34,35,41,42,43,44]
                         ItemStack visitorItem = createVisitorToggleItem(island);
-                        gui.setItem(24, visitorItem);
-                        islandManager.getPlugin().getLogger().info("[Island] [Settings GUI] Set slot 24 to material=" + visitorItem.getType() + " for visitorsEnabled=" + island.isVisitorsEnabled());
-                        
-                        // Back button (slot 49)
-                        gui.setItem(49, createBackButton());
+                        for (int s : new int[]{23, 24, 25, 26, 32, 33, 34, 35, 41, 42, 43, 44}) gui.setItem(s, visitorItem);
+                        islandManager.getPlugin().getLogger().info("[Island] [Settings GUI] Set visitor region to material=" + visitorItem.getType() + " for visitorsEnabled=" + island.isVisitorsEnabled());
+
+                        // Back button - region: back [45]
+                        gui.setItem(45, createBackButton());
+
+                        // Help - region: help [53]
+                        gui.setItem(53, createBackButton());
                         
                         // Fill empty slots
                         fillEmptySlots(gui);
@@ -82,8 +90,10 @@ public class IslandSettingsGUI {
     }
     
     private static ItemStack createNameChangeItem(PlayerIsland island) {
-        ItemStack item = new ItemStack(Material.NAME_TAG);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text("✏ Change Island Name", NamedTextColor.GOLD, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
@@ -106,10 +116,11 @@ public class IslandSettingsGUI {
     
     private static ItemStack createPvPToggleItem(PlayerIsland island) {
         boolean pvpEnabled = island.isPvpEnabled();
-        
-        Material material = pvpEnabled ? Material.DIAMOND_SWORD : Material.WOODEN_SWORD;
-        ItemStack item = new ItemStack(material);
+
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         String status = pvpEnabled ? "§a§lENABLED" : "§c§lDISABLED";
         meta.displayName(Component.text("⚔ Island PVP", NamedTextColor.GOLD, TextDecoration.BOLD)
@@ -143,11 +154,10 @@ public class IslandSettingsGUI {
         // Debug logging
         org.bukkit.Bukkit.getLogger().info("[Island] [Settings GUI] createVisitorToggleItem called with visitorsEnabled=" + visitorsEnabled);
         
-        Material material = visitorsEnabled ? Material.OAK_DOOR : Material.IRON_DOOR;
-        ItemStack item = new ItemStack(material);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
-        org.bukkit.Bukkit.getLogger().info("[Island] [Settings GUI] Using material=" + material + " for visitorsEnabled=" + visitorsEnabled);
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         String status = visitorsEnabled ? "§a§lALLOWED" : "§c§lBLOCKED";
         meta.displayName(Component.text("🚪 Visitor Access", NamedTextColor.GOLD, TextDecoration.BOLD)
@@ -176,9 +186,10 @@ public class IslandSettingsGUI {
     }
     
     private static ItemStack createBackButton() {
-        ItemStack item = new ItemStack(Material.BARRIER);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.displayName(Component.text("❌ Back", NamedTextColor.RED, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
         
@@ -193,34 +204,10 @@ public class IslandSettingsGUI {
     }
     
     private static void addBorders(Inventory gui) {
-        ItemStack border = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
-        ItemMeta meta = border.getItemMeta();
-        meta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        border.setItemMeta(meta);
-        
-        // Top and bottom rows
-        for (int i = 0; i < 9; i++) {
-            gui.setItem(i, border.clone());
-            gui.setItem(45 + i, border.clone());
-        }
-        
-        // Left and right columns
-        for (int i = 1; i < 5; i++) {
-            gui.setItem(i * 9, border.clone());
-            gui.setItem(i * 9 + 8, border.clone());
-        }
+        GUIItems.applyBorder(gui, "cyan");
     }
     
     private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta meta = filler.getItemMeta();
-        meta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        filler.setItemMeta(meta);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        GUIItems.fillEmpty(gui);
     }
 }

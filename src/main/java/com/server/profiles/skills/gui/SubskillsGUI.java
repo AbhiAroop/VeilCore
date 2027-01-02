@@ -6,16 +6,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
-import org.bukkit.enchantments.Enchantment;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.skills.core.Skill;
@@ -27,7 +27,6 @@ import com.server.profiles.skills.tokens.SkillToken;
  */
 public class SubskillsGUI {
 
-    private static final String GUI_TITLE_PREFIX = "Subskills: ";
     private static final Map<String, Material> SUBSKILL_ICONS = new HashMap<>();
     
     static {
@@ -67,61 +66,69 @@ public class SubskillsGUI {
             player.sendMessage(ChatColor.RED + "Only main skills have subskills!");
             return;
         }
-        
+
         List<Skill> subskills = mainSkill.getSubskills();
         if (subskills.isEmpty()) {
             player.sendMessage(ChatColor.RED + "This skill doesn't have any subskills yet!");
             return;
         }
-        
-        // Create inventory with a larger size (45 slots) for better layout
-        Inventory gui = Bukkit.createInventory(null, 45, GUI_TITLE_PREFIX + mainSkill.getDisplayName());
-        
+
+        // Create inventory (6 rows / 54 slots with font-glyph title)
+        Inventory gui = GUIItems.create(GUIType.SUBSKILLS);
+
         // Get player profile
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
         if (activeSlot == null) {
             player.sendMessage(ChatColor.RED + "You need to select a profile first!");
             return;
         }
-        
+
         PlayerProfile profile = ProfileManager.getInstance().getProfiles(player.getUniqueId())[activeSlot];
         if (profile == null) return;
-        
-        // Create border for better visual appearance
-        createBorder(gui);
-        
-        // Create main skill info item with enhanced visuals
+
+        // Subskill 1 (slots 0,1,2,9,10,11,18,19,20,27,28,29 - icon at 10)
+        // Subskill 1 level (slots 36,37,38)
+        if (subskills.size() > 0) {
+            Skill sub = subskills.get(0);
+            SkillLevel lvl = profile.getSkillData().getSkillLevel(sub);
+            Material icon = SUBSKILL_ICONS.getOrDefault(sub.getId(), Material.PAPER);
+            gui.setItem(10, createSubskillItem(sub, lvl, icon));
+        }
+
+        // Subskill 2 (slots 3,4,5,12,13,14,21,22,23,30,31,32 - icon at 13)
+        // Subskill 2 level (slots 39,40,41)
+        if (subskills.size() > 1) {
+            Skill sub = subskills.get(1);
+            SkillLevel lvl = profile.getSkillData().getSkillLevel(sub);
+            Material icon = SUBSKILL_ICONS.getOrDefault(sub.getId(), Material.PAPER);
+            gui.setItem(13, createSubskillItem(sub, lvl, icon));
+        }
+
+        // Subskill 3 (slots 6,7,8,15,16,17,24,25,26,33,34,35 - icon at 16)
+        // Subskill 3 level (slots 42,43,44)
+        if (subskills.size() > 2) {
+            Skill sub = subskills.get(2);
+            SkillLevel lvl = profile.getSkillData().getSkillLevel(sub);
+            Material icon = SUBSKILL_ICONS.getOrDefault(sub.getId(), Material.PAPER);
+            gui.setItem(16, createSubskillItem(sub, lvl, icon));
+        }
+
+        // Skill info (slots 48,49,50 - icon at 49)
         SkillLevel mainSkillLevel = profile.getSkillData().getSkillLevel(mainSkill);
         ItemStack mainSkillItem = createMainSkillItem(mainSkill, mainSkillLevel);
-        gui.setItem(4, mainSkillItem);
-        
-        // REMOVED: Category header below main skill
-        // Instead, moved subskills one row up
-        
-        // Add subskill items in a more visually appealing layout
-        // 3x3 grid in the center but moved up one row (slots 10-12, 19-21, 28-30)
-        int[] slots = {10, 11, 12, 19, 20, 21, 28, 29, 30};
-        
-        for (int i = 0; i < Math.min(subskills.size(), slots.length); i++) {
-            Skill subskill = subskills.get(i);
-            SkillLevel subskillLevel = profile.getSkillData().getSkillLevel(subskill);
-            
-            Material icon = SUBSKILL_ICONS.getOrDefault(subskill.getId(), Material.PAPER);
-            ItemStack subskillItem = createSubskillItem(subskill, subskillLevel, icon);
-            gui.setItem(slots[i], subskillItem);
-        }
-        
-        // Add help button in the bottom right
-        ItemStack helpButton = createHelpButton();
-        gui.setItem(44, helpButton);
-        
-        // Add back button in the bottom left - FIXED to navigate to parent skill
+        gui.setItem(49, mainSkillItem);
+
+        // Back button (slot 45)
         ItemStack backButton = createBackButton(mainSkill);
-        gui.setItem(36, backButton);
-        
-        // Fill empty slots with glass panes
-        fillEmptySlots(gui);
-        
+        gui.setItem(45, backButton);
+
+        // Help button (slot 53)
+        ItemStack helpButton = createHelpButton();
+        gui.setItem(53, helpButton);
+
+        // Fill remaining slots with blank items
+        GUIItems.fillBlank(gui);
+
         // Open inventory
         player.openInventory(gui);
     }
@@ -130,8 +137,9 @@ public class SubskillsGUI {
      * Create back button - FIXED to link to parent skill details
      */
     private static ItemStack createBackButton(Skill parentSkill) {
-        ItemStack backButton = new ItemStack(Material.ARROW);
+        ItemStack backButton = new ItemStack(Material.PAPER);
         ItemMeta backMeta = backButton.getItemMeta();
+        backMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         backMeta.setDisplayName(ChatColor.RED + "« Back to Skill Details");
         
         List<String> lore = new ArrayList<>();
@@ -145,81 +153,17 @@ public class SubskillsGUI {
         return backButton;
     }
     
-    /**
-     * Create a decorative border for the GUI
-     */
-    private static void createBorder(Inventory gui) {
-        ItemStack blue = createGlassPane(Material.BLUE_STAINED_GLASS_PANE);
-        ItemStack lightBlue = createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
-        ItemStack cyan = createGlassPane(Material.CYAN_STAINED_GLASS_PANE);
-        
-        // Set corners with special glass color
-        gui.setItem(0, cyan);
-        gui.setItem(8, cyan);
-        gui.setItem(36, cyan); // Will be replaced with back button
-        gui.setItem(44, cyan); // Will be replaced with help button
-        
-        // Top and bottom borders
-        for (int i = 1; i < 8; i++) {
-            gui.setItem(i, i % 2 == 0 ? blue : lightBlue);
-            gui.setItem(36 + i, i % 2 == 0 ? blue : lightBlue);
-        }
-        
-        // Side borders
-        for (int i = 1; i < 4; i++) {
-            gui.setItem(i * 9, i % 2 == 0 ? lightBlue : blue);
-            gui.setItem(i * 9 + 8, i % 2 == 0 ? lightBlue : blue);
-        }
-    }
-    
-    /**
-     * Create a glass pane with empty name
-     */
-    private static ItemStack createGlassPane(Material material) {
-        ItemStack pane = new ItemStack(material);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(" ");
-        pane.setItemMeta(meta);
-        return pane;
-    }
     
     /**
      * Create an item for the main skill with enhanced visuals
      */
     private static ItemStack createMainSkillItem(Skill skill, SkillLevel level) {
-        Material icon;
-        
-        // Choose appropriate icon based on skill type
-        switch (skill.getId()) {
-            case "mining":
-                icon = Material.DIAMOND_PICKAXE;
-                break;
-            case "excavating":
-                icon = Material.DIAMOND_SHOVEL;
-                break;
-            case "fishing":
-                icon = Material.FISHING_ROD;
-                break;
-            case "farming":
-                icon = Material.DIAMOND_HOE;
-                break;
-            case "combat":
-                icon = Material.DIAMOND_SWORD;
-                break;
-            default:
-                icon = Material.NETHER_STAR;
-        }
-        
-        ItemStack item = new ItemStack(icon);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+
         // Set display name with enhanced formatting
         meta.setDisplayName(ChatColor.GOLD + "✦ " + skill.getDisplayName() + " ✦");
-        
-        // Add enchant glow for visual appeal
-        meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         
         // Create lore with decorative elements
         List<String> lore = new ArrayList<>();
@@ -266,8 +210,9 @@ public class SubskillsGUI {
      * Create a category header item
      */
     private static ItemStack createCategoryHeader(String title, String description) {
-        ItemStack item = new ItemStack(Material.OAK_SIGN);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.YELLOW + "» " + title + " «");
         
         List<String> lore = new ArrayList<>();
@@ -282,15 +227,10 @@ public class SubskillsGUI {
      * Create an item for a subskill with enhanced visuals
      */
     private static ItemStack createSubskillItem(Skill subskill, SkillLevel level, Material icon) {
-        ItemStack item = new ItemStack(icon);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
-        // Add glow effect for max level subskills
-        if (level.getLevel() >= subskill.getMaxLevel()) {
-            meta.addEnchant(org.bukkit.enchantments.Enchantment.AQUA_AFFINITY, 1, true);
-            meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
-        }
-        
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+
         // Set display name with level
         meta.setDisplayName(ChatColor.AQUA + "✦ " + subskill.getDisplayName() + " " + 
                         ChatColor.YELLOW + "[Lvl " + level.getLevel() + "]");
@@ -426,8 +366,9 @@ public class SubskillsGUI {
      * Create help button
      */
     private static ItemStack createHelpButton() {
-        ItemStack helpButton = new ItemStack(Material.KNOWLEDGE_BOOK);
+        ItemStack helpButton = new ItemStack(Material.PAPER);
         ItemMeta helpMeta = helpButton.getItemMeta();
+        helpMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         helpMeta.setDisplayName(ChatColor.YELLOW + "Information");
         
         List<String> helpLore = new ArrayList<>();
@@ -445,19 +386,4 @@ public class SubskillsGUI {
         return helpButton;
     }
     
-    /**
-     * Fill empty slots with glass panes
-     */
-    private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta fillerMeta = filler.getItemMeta();
-        fillerMeta.setDisplayName(" ");
-        filler.setItemMeta(fillerMeta);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
-    }
 }

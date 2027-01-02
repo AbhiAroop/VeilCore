@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -24,6 +25,7 @@ import com.server.enchantments.gui.EnchantmentApplicator;
 import com.server.enchantments.gui.EnchantmentTableGUI;
 import com.server.enchantments.gui.GUIAnimationHandler;
 import com.server.enchantments.items.ElementalFragment;
+import com.server.gui.GUIItems;
 
 /**
  * Handles inventory interactions within the enchantment table GUI.
@@ -239,20 +241,15 @@ public class EnchantmentGUIListener implements Listener {
                 return; // Empty slot, stay cancelled
             }
             
-            // Check if it's the placeholder
-            if (current.getType() == Material.LIME_STAINED_GLASS_PANE) {
-                // It's the placeholder - don't allow taking it, stay cancelled
+            // Check if it's a placeholder, blank GUI item, or animation frame
+            boolean isPlaceholder = GUIItems.isBlank(current) ||
+                current.getType().name().contains("STAINED_GLASS_PANE") ||
+                (current.getType() == Material.PAPER && current.hasItemMeta() &&
+                 NamespacedKey.fromString("veilcore:blank").equals(current.getItemMeta().getItemModel()));
+            if (isPlaceholder) {
+                // It's a placeholder or animation frame - don't allow taking it, stay cancelled
                 if (Main.getInstance().isDebugEnabled(DebugSystem.GUI)) {
-                    Main.getInstance().debugLog(DebugSystem.GUI, "[Enchant GUI] Output slot - blocked placeholder");
-                }
-                return;
-            }
-            
-            // Check if it's an animation frame (colored glass panes)
-            if (current.getType().name().contains("STAINED_GLASS_PANE")) {
-                // Animation frame - don't allow taking it
-                if (Main.getInstance().isDebugEnabled(DebugSystem.GUI)) {
-                    Main.getInstance().debugLog(DebugSystem.GUI, "[Enchant GUI] Output slot - blocked animation frame");
+                    Main.getInstance().debugLog(DebugSystem.GUI, "[Enchant GUI] Output slot - blocked placeholder/animation");
                 }
                 return;
             }
@@ -381,9 +378,10 @@ public class EnchantmentGUIListener implements Listener {
      * Creates a placeholder for the output slot.
      */
     private ItemStack createOutputPlaceholder() {
-        ItemStack placeholder = new ItemStack(Material.LIME_STAINED_GLASS_PANE);
+        ItemStack placeholder = new ItemStack(Material.PAPER);
         ItemMeta meta = placeholder.getItemMeta();
         if (meta != null) {
+            meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
             meta.setDisplayName(ChatColor.GREEN + "Output Slot");
             meta.setLore(Arrays.asList(ChatColor.GRAY + "Enchanted item appears here"));
             placeholder.setItemMeta(meta);

@@ -4,19 +4,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
 
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
+import com.server.gui.GUIItems;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.stats.PlayerStats;
@@ -67,8 +67,8 @@ public class StatsGUI {
         int totalMagicResistBonus = currentMagicResist - baseMagicResist;
         double totalMiningSpeedBonus = currentMiningSpeed - baseMiningSpeed;
 
-        // Create the main GUI - 54 slots (6 rows)
-        Inventory gui = Bukkit.createInventory(null, 54, ChatColor.DARK_GRAY + "⚔ " + ChatColor.GOLD + player.getName() + "'s Stats " + ChatColor.DARK_GRAY + "⚔");
+        // Create the main GUI using font-based GUI system (54 slots / 6 rows)
+        Inventory gui = GUIItems.create(GUIType.STATS);
         
         // Get current attack speed from attribute
         double currentAttackSpeed = stats.getAttackSpeed();
@@ -84,42 +84,7 @@ public class StatsGUI {
             currentMovementSpeed = movementSpeedAttr.getValue();
         }
         
-        // ===== CREATE DECORATIVE BORDER FIRST =====
-        // Top row - Alternating colorful pattern
-        gui.setItem(0, createGlassPane(Material.RED_STAINED_GLASS_PANE));
-        gui.setItem(1, createGlassPane(Material.ORANGE_STAINED_GLASS_PANE));
-        gui.setItem(2, createGlassPane(Material.YELLOW_STAINED_GLASS_PANE));
-        gui.setItem(3, createGlassPane(Material.LIME_STAINED_GLASS_PANE));
-        gui.setItem(4, createGlassPane(Material.CYAN_STAINED_GLASS_PANE));
-        gui.setItem(5, createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE));
-        gui.setItem(6, createGlassPane(Material.BLUE_STAINED_GLASS_PANE));
-        gui.setItem(7, createGlassPane(Material.PURPLE_STAINED_GLASS_PANE));
-        gui.setItem(8, createGlassPane(Material.MAGENTA_STAINED_GLASS_PANE));
-        
-        // Bottom row - Same colorful pattern
-        gui.setItem(45, createGlassPane(Material.RED_STAINED_GLASS_PANE));
-        gui.setItem(46, createGlassPane(Material.ORANGE_STAINED_GLASS_PANE));
-        gui.setItem(47, createGlassPane(Material.YELLOW_STAINED_GLASS_PANE));
-        gui.setItem(48, createGlassPane(Material.LIME_STAINED_GLASS_PANE));
-        gui.setItem(49, createGlassPane(Material.CYAN_STAINED_GLASS_PANE));
-        gui.setItem(50, createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE));
-        gui.setItem(51, createGlassPane(Material.BLUE_STAINED_GLASS_PANE));
-        gui.setItem(52, createGlassPane(Material.PURPLE_STAINED_GLASS_PANE));
-        gui.setItem(53, createGlassPane(Material.MAGENTA_STAINED_GLASS_PANE));
-        
-        // Left side - Pink/Magenta gradient
-        gui.setItem(9, createGlassPane(Material.PINK_STAINED_GLASS_PANE));
-        gui.setItem(18, createGlassPane(Material.PINK_STAINED_GLASS_PANE));
-        gui.setItem(27, createGlassPane(Material.MAGENTA_STAINED_GLASS_PANE));
-        gui.setItem(36, createGlassPane(Material.MAGENTA_STAINED_GLASS_PANE));
-        
-        // Right side - Blue/Cyan gradient
-        gui.setItem(17, createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE));
-        gui.setItem(26, createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE));
-        gui.setItem(35, createGlassPane(Material.CYAN_STAINED_GLASS_PANE));
-        gui.setItem(44, createGlassPane(Material.CYAN_STAINED_GLASS_PANE));
-        
-        // === ROW 1: Core Combat Stats (Slots 10-16) ===
+        // === COMBAT STATS (slots 0,1,2,9,10,11 - primary slot 0) ===
         
         // Combat Stats (Diamond Sword) - Slot 11
         ItemStack combatItem = createStatsItem(Material.DIAMOND_SWORD, 
@@ -157,9 +122,9 @@ public class StatsGUI {
             },
             true
         );
-        gui.setItem(11, combatItem);
+        for (int s : new int[]{0, 1, 2, 9, 10, 11}) gui.setItem(s, combatItem);
 
-        // Defense Stats (Diamond Chestplate) - Slot 13
+        // === DEFENSE STATS (slots 3,4,5,12,13,14) ===
         ItemStack defenseItem = createStatsItem(Material.DIAMOND_CHESTPLATE,
             ChatColor.BLUE + "🛡 Defense Stats",
             new String[] {
@@ -188,9 +153,9 @@ public class StatsGUI {
             },
             true
         );
-        gui.setItem(13, defenseItem);
+        for (int s : new int[]{3, 4, 5, 12, 13, 14}) gui.setItem(s, defenseItem);
 
-        // Resource Stats (Experience Bottle) - Slot 15
+        // === UTILITY STATS (slots 6,7,8,15,16,17) ===
         ItemStack resourceItem = createStatsItem(Material.EXPERIENCE_BOTTLE,
             ChatColor.AQUA + "✦ Utility Stats",
             new String[] {
@@ -226,11 +191,9 @@ public class StatsGUI {
             },
             true
         );
-        gui.setItem(15, resourceItem);
+        for (int s : new int[]{6, 7, 8, 15, 16, 17}) gui.setItem(s, resourceItem);
 
-        // === ROW 2: Skill Stats (Slots 19-25) ===
-        
-        // Mining Stats (Diamond Pickaxe) - Slot 20
+        // === MINING STATS (slots 18,19,27,28) ===
         ItemStack miningItem = createStatsItem(Material.DIAMOND_PICKAXE,
             ChatColor.GRAY + "⛏ Mining Stats",
             new String[] {
@@ -253,9 +216,9 @@ public class StatsGUI {
             },
             false
         );
-        gui.setItem(20, miningItem);
-        
-        // Farming Stats (Diamond Hoe) - Slot 22
+        for (int s : new int[]{18, 19, 27, 28}) gui.setItem(s, miningItem);
+
+        // === FARMING STATS (slots 20,21,29,30) ===
         ItemStack farmingItem = createStatsItem(Material.DIAMOND_HOE,
             ChatColor.GREEN + "🌾 Farming Stats",
             new String[] {
@@ -277,9 +240,9 @@ public class StatsGUI {
             },
             false
         );
-        gui.setItem(22, farmingItem);
-        
-        // Looting Fortune (Gold Sword) - Slot 24
+        for (int s : new int[]{20, 21, 29, 30}) gui.setItem(s, farmingItem);
+
+        // === LOOTING STATS (slots 25,26,34,35) ===
         ItemStack lootingItem = createStatsItem(Material.GOLDEN_SWORD,
             ChatColor.GOLD + "💰 Looting Stats",
             new String[] {
@@ -297,11 +260,9 @@ public class StatsGUI {
             },
             false
         );
-        gui.setItem(24, lootingItem);
-        
-        // === ROW 3: More Skills (Slots 29-35) ===
-        
-        // Fishing Stats (Fishing Rod) - Slot 31
+        for (int s : new int[]{25, 26, 34, 35}) gui.setItem(s, lootingItem);
+
+        // === FISHING STATS (slots 23,24,32,33) ===
         int[] waitTime = stats.getFishingWaitTime();
         String waitTimeStr = String.format("%.1f-%.1fs", waitTime[0] / 20.0, waitTime[1] / 20.0);
         
@@ -342,9 +303,9 @@ public class StatsGUI {
             },
             false
         );
-        gui.setItem(31, fishingItem);
-        
-        // Placeholder for future skill 1 (Slot 29) - Woodcutting example
+        for (int s : new int[]{23, 24, 32, 33}) gui.setItem(s, fishingItem);
+
+        // Placeholder for future skill 1 (slot 22)
         ItemStack futureSkill1 = createStatsItem(Material.GRAY_STAINED_GLASS_PANE,
             ChatColor.DARK_GRAY + "??? Coming Soon",
             new String[] {
@@ -354,9 +315,9 @@ public class StatsGUI {
             },
             false
         );
-        gui.setItem(29, futureSkill1);
-        
-        // Placeholder for future skill 2 (Slot 33)
+        gui.setItem(22, futureSkill1);
+
+        // Placeholder for future skill 2 (slot 31)
         ItemStack futureSkill2 = createStatsItem(Material.GRAY_STAINED_GLASS_PANE,
             ChatColor.DARK_GRAY + "??? Coming Soon",
             new String[] {
@@ -366,11 +327,11 @@ public class StatsGUI {
             },
             false
         );
-        gui.setItem(33, futureSkill2);
-        
-        // === ROW 4: Elemental Affinity (Slots 38-42) ===
-        
-        // Offensive Affinity (Blaze Powder) - Slot 39
+        gui.setItem(31, futureSkill2);
+
+        // === ROW 4: Elemental Affinity ===
+
+        // Offensive Affinity (slots 36,37,38)
         ItemStack offenseAffinityItem = createStatsItem(Material.BLAZE_POWDER,
             ChatColor.RED + "⚔ Offensive Affinity",
             new String[] {
@@ -388,9 +349,9 @@ public class StatsGUI {
             },
             false
         );
-        gui.setItem(39, offenseAffinityItem);
-        
-        // Defensive Affinity (Shield) - Slot 40
+        for (int s : new int[]{36, 37, 38}) gui.setItem(s, offenseAffinityItem);
+
+        // Defensive Affinity (slots 39,40,41)
         ItemStack defenseAffinityItem = createStatsItem(Material.SHIELD,
             ChatColor.BLUE + "🛡 Defensive Affinity",
             new String[] {
@@ -408,9 +369,9 @@ public class StatsGUI {
             },
             false
         );
-        gui.setItem(40, defenseAffinityItem);
-        
-        // Utility Affinity (Feather) - Slot 41
+        for (int s : new int[]{39, 40, 41}) gui.setItem(s, defenseAffinityItem);
+
+        // Utility Affinity (slots 42,43,44)
         ItemStack utilityAffinityItem = createStatsItem(Material.FEATHER,
             ChatColor.GREEN + "✦ Utility Affinity",
             new String[] {
@@ -428,14 +389,33 @@ public class StatsGUI {
             },
             false
         );
-        gui.setItem(41, utilityAffinityItem);
+        for (int s : new int[]{42, 43, 44}) gui.setItem(s, utilityAffinityItem);
         
-        // Fill remaining empty slots with decorative black glass panes
-        for (int i = 0; i < 54; i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, createGlassPane(Material.BLACK_STAINED_GLASS_PANE));
-            }
-        }
+        // Back button (slot 45)
+        ItemStack backButton = new ItemStack(Material.PAPER);
+        ItemMeta backMeta = backButton.getItemMeta();
+        backMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        backMeta.setDisplayName(ChatColor.RED + "« Back to Menu");
+        List<String> backLore = new ArrayList<>();
+        backLore.add(ChatColor.GRAY + "Return to the main menu");
+        backMeta.setLore(backLore);
+        backButton.setItemMeta(backMeta);
+        gui.setItem(45, backButton);
+
+        // Help button (slot 53)
+        ItemStack helpButton = new ItemStack(Material.PAPER);
+        ItemMeta helpMeta = helpButton.getItemMeta();
+        helpMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        helpMeta.setDisplayName(ChatColor.YELLOW + "How Stats Work");
+        List<String> helpLore = new ArrayList<>();
+        helpLore.add(ChatColor.GRAY + "Click for a quick tutorial");
+        helpLore.add(ChatColor.GRAY + "on how stats are calculated");
+        helpMeta.setLore(helpLore);
+        helpButton.setItemMeta(helpMeta);
+        gui.setItem(53, helpButton);
+
+        // Fill remaining empty slots with filler panes
+        GUIItems.fillBlank(gui);
 
         player.openInventory(gui);
     }
@@ -546,30 +526,16 @@ public class StatsGUI {
      * Create a stats display item with enhanced visual design
      */
     private static ItemStack createStatsItem(Material material, String name, String[] lore, boolean enchanted) {
-        ItemStack item = new ItemStack(material);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(name);
-        
+
         List<String> loreList = new ArrayList<>();
         loreList.addAll(Arrays.asList(lore));
-        
+
         meta.setLore(loreList);
-        
-        // Add enchanted glow if requested
-        if (enchanted) {
-            meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        }
-        
-        // Hide all item flags for a clean display
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-        meta.addItemFlags(ItemFlag.HIDE_UNBREAKABLE);
-        meta.addItemFlags(ItemFlag.HIDE_DESTROYS);
-        meta.addItemFlags(ItemFlag.HIDE_PLACED_ON);
-        meta.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-        meta.addItemFlags(ItemFlag.HIDE_DYE);
-        meta.addItemFlags(ItemFlag.HIDE_ARMOR_TRIM);
-        
+
         item.setItemMeta(meta);
         return item;
     }
@@ -578,11 +544,11 @@ public class StatsGUI {
      * Create a player head item with player info
      */
     private static ItemStack createPlayerHeadItem(Player player, PlayerProfile profile) {
-        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-        SkullMeta meta = (SkullMeta) head.getItemMeta();
-        meta.setOwningPlayer(player);
+        ItemStack head = new ItemStack(Material.PAPER);
+        ItemMeta meta = head.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.GOLD + "✦ " + ChatColor.AQUA + player.getName() + "'s Profile" + ChatColor.GOLD + " ✦");
-        
+
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         lore.add(ChatColor.GRAY + "View detailed stats and");
@@ -593,11 +559,9 @@ public class StatsGUI {
         lore.add("");
         lore.add(ChatColor.GOLD + "✧ " + ChatColor.YELLOW + "Scroll down to see detailed");
         lore.add(ChatColor.YELLOW + "skill-specific stats!");
-        
+
         meta.setLore(lore);
-        meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        
+
         head.setItemMeta(meta);
         return head;
     }
@@ -610,10 +574,11 @@ public class StatsGUI {
         List<String> helmetStats, List<String> chestplateStats, List<String> leggingsStats, 
         List<String> bootsStats, List<String> mainHandStats) {
         
-        ItemStack item = new ItemStack(Material.ARMOR_STAND);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.LIGHT_PURPLE + "Equipped Items");
-        
+
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         
@@ -667,10 +632,8 @@ public class StatsGUI {
         }
         
         meta.setLore(lore);
-        meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         item.setItemMeta(meta);
-        
+
         return item;
     }
 
@@ -678,57 +641,8 @@ public class StatsGUI {
      * Create a decorative glass pane border around the GUI
      */
     private static void fillBorder(Inventory gui) {
-        ItemStack bluePane = createGlassPane(Material.BLUE_STAINED_GLASS_PANE);
-        ItemStack purplePane = createGlassPane(Material.PURPLE_STAINED_GLASS_PANE);
-        ItemStack cyanPane = createGlassPane(Material.CYAN_STAINED_GLASS_PANE);
-        ItemStack blackPane = createGlassPane(Material.BLACK_STAINED_GLASS_PANE);
-        
-        // Top and bottom borders
-        for (int i = 0; i < 9; i++) {
-            gui.setItem(i, i % 2 == 0 ? bluePane : purplePane);
-            gui.setItem(45 + i, i % 2 == 0 ? purplePane : bluePane);
-        }
-        
-        // Side borders
-        for (int i = 1; i < 5; i++) {
-            gui.setItem(i * 9, cyanPane);
-            gui.setItem(i * 9 + 8, cyanPane);
-        }
-        
-        // Corner enhancements
-        gui.setItem(0, cyanPane);
-        gui.setItem(8, cyanPane);
-        gui.setItem(45, cyanPane);
-        gui.setItem(53, cyanPane);
-        
-        // Fill remaining empty slots
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, blackPane);
-            }
-        }
-    }
-
-    /**
-     * Create a glass pane with empty name for decoration
-     */
-    private static ItemStack createGlassPane(Material material) {
-        ItemStack pane = new ItemStack(material);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(" ");
-        
-        // Hide all item flags for a clean display
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-        meta.addItemFlags(ItemFlag.HIDE_UNBREAKABLE);
-        meta.addItemFlags(ItemFlag.HIDE_DESTROYS);
-        meta.addItemFlags(ItemFlag.HIDE_PLACED_ON);
-        meta.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-        meta.addItemFlags(ItemFlag.HIDE_DYE);
-        meta.addItemFlags(ItemFlag.HIDE_ARMOR_TRIM);
-        
-        pane.setItemMeta(meta);
-        return pane;
+        GUIItems.applyBorder(gui, "blue");
+        GUIItems.fillEmpty(gui);
     }
     
     /**

@@ -28,8 +28,8 @@ public class IslandShopGUIListener implements Listener {
     private static final Map<Integer, ShopItem> SHOP_ITEMS = new HashMap<>();
     
     static {
-        // Mycelium - Test item
-        SHOP_ITEMS.put(20, new ShopItem(Material.MYCELIUM, 50, 1, 64));
+        // Mycelium - Test item (good_1, slot 11)
+        SHOP_ITEMS.put(11, new ShopItem(Material.MYCELIUM, 50, 1, 64));
         
         // Add more items here as they're implemented
     }
@@ -68,8 +68,8 @@ public class IslandShopGUIListener implements Listener {
             return;
         }
         
-        // Handle back button
-        if (slot == 49 && clickedItem.getType() == Material.BARRIER) {
+        // Handle back button - back [45]
+        if (slot == 45 && clickedItem.getType() == Material.PAPER) {
             IslandMenuGUI.open(player, islandManager);
             return;
         }

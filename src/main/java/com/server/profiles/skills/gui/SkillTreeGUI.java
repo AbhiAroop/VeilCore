@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -17,6 +18,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import com.server.Main;
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.skills.core.Skill;
@@ -64,7 +67,7 @@ public class SkillTreeGUI {
      */
     public static void openSkillTreeAtPosition(Player player, Skill skill, int centerX, int centerY) {
         // Create inventory
-        Inventory gui = Bukkit.createInventory(null, 54, GUI_TITLE_PREFIX + skill.getDisplayName());
+        Inventory gui = GUIItems.create(GUIType.SKILL_TREE);
         
         // Get player profile
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
@@ -198,28 +201,19 @@ public class SkillTreeGUI {
         // THEN: Add all our buttons (this ensures they override any glass panes)
         
         // Add directional movement buttons
-        gui.setItem(47, createNavigationButton(Material.SPECTRAL_ARROW, "Move Up", "north"));
-        gui.setItem(48, createNavigationButton(Material.SPECTRAL_ARROW, "Move Left", "west"));
-        gui.setItem(50, createNavigationButton(Material.SPECTRAL_ARROW, "Move Right", "east"));
-        gui.setItem(51, createNavigationButton(Material.SPECTRAL_ARROW, "Move Down", "south"));
+        gui.setItem(47, createNavigationButton("Move Up", "north"));
+        gui.setItem(48, createNavigationButton("Move Left", "west"));
+        gui.setItem(50, createNavigationButton("Move Right", "east"));
+        gui.setItem(51, createNavigationButton("Move Down", "south"));
         
         // Add enhanced token display in the center bottom with tier breakdown
         SkillToken.TokenInfo tokenInfo = SkillToken.getTokenInfo(skill);
         Map<SkillToken.TokenTier, Integer> tokenCounts = treeData.getAllTokenCounts(skill.getId());
         int totalTokens = treeData.getTokenCount(skill.getId());
         
-        // Choose material based on highest tier available
-        Material displayMaterial = tokenInfo.material;
-        if (tokenCounts.getOrDefault(SkillToken.TokenTier.MASTER, 0) > 0) {
-            displayMaterial = getTierMaterial(tokenInfo.material, SkillToken.TokenTier.MASTER);
-        } else if (tokenCounts.getOrDefault(SkillToken.TokenTier.ADVANCED, 0) > 0) {
-            displayMaterial = getTierMaterial(tokenInfo.material, SkillToken.TokenTier.ADVANCED);
-        } else {
-            displayMaterial = getTierMaterial(tokenInfo.material, SkillToken.TokenTier.BASIC);
-        }
-        
-        ItemStack tokenDisplay = new ItemStack(displayMaterial);
+        ItemStack tokenDisplay = new ItemStack(Material.PAPER);
         ItemMeta tokenMeta = tokenDisplay.getItemMeta();
+        tokenMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         // Enhanced title with tier indicators
         StringBuilder titleBuilder = new StringBuilder();
@@ -288,8 +282,9 @@ public class SkillTreeGUI {
         gui.setItem(49, tokenDisplay);
         
         // Add back button to go to skill details instead of skills menu
-        ItemStack backButton = new ItemStack(Material.ARROW);
+        ItemStack backButton = new ItemStack(Material.PAPER);
         ItemMeta backMeta = backButton.getItemMeta();
+        backMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         backMeta.setDisplayName(ChatColor.RED + "« Back to " + skill.getDisplayName() + " Details");
         
         List<String> backLore = new ArrayList<>();
@@ -308,8 +303,9 @@ public class SkillTreeGUI {
         gui.setItem(45, backButton);
         
         // Add reset button with tiered token preview - ENSURE IT'S PLACED LAST AT SLOT 53
-        ItemStack resetButton = new ItemStack(Material.BARRIER);
+        ItemStack resetButton = new ItemStack(Material.PAPER);
         ItemMeta resetMeta = resetButton.getItemMeta();
+        resetMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         resetMeta.setDisplayName(ChatColor.RED + "Reset Skill Tree");
         
         List<String> resetLore = new ArrayList<>();
@@ -449,59 +445,46 @@ public class SkillTreeGUI {
      * Fill the GUI with a decorative border
      */
     private static void fillEmptySlots(Inventory gui) {
-        // Create border pane item with a more visually appealing color - BLUE instead of GRAY
-        ItemStack borderPane = new ItemStack(Material.BLUE_STAINED_GLASS_PANE);
-        ItemMeta borderMeta = borderPane.getItemMeta();
-        borderMeta.setDisplayName(" ");
-        borderPane.setItemMeta(borderMeta);
-        
-        // Create corner pane items with a distinctive color - LIGHT_BLUE for corners
-        ItemStack cornerPane = new ItemStack(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
-        ItemMeta cornerMeta = cornerPane.getItemMeta();
-        cornerMeta.setDisplayName(" ");
-        cornerPane.setItemMeta(cornerMeta);
-        
-        // Fill background filler item (for empty slots)
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta fillerMeta = filler.getItemMeta();
-        fillerMeta.setDisplayName(" ");
-        filler.setItemMeta(fillerMeta);
-        
+        // Create border and corner items using GUIItems
+        ItemStack borderPane = GUIItems.borderPurple();
+        ItemStack cornerPane = GUIItems.corner();
+        ItemStack filler = GUIItems.filler();
+
         // Set corners
         gui.setItem(0, cornerPane);
         gui.setItem(8, cornerPane);
         gui.setItem(45, gui.getItem(45) != null ? gui.getItem(45) : cornerPane); // Preserve back button if it exists
         gui.setItem(53, cornerPane);
-        
+
         // Create the border pattern, excluding all potential skill tree slots
         for (int i = 0; i < 9; i++) {
             // Top row (excluding slots 11-15 and corners)
             if ((i > 0 && i < 8) && !(i >= 2 && i <= 6) && gui.getItem(i) == null) {
                 gui.setItem(i, borderPane);
             }
-            
+
             // Bottom row (skipping corners and back button)
             if (i > 0 && i < 8 && i != 4 && gui.getItem(45 + i) == null) {
                 gui.setItem(45 + i, borderPane);
             }
-            
+
             // Left and right columns (skip slots 10, 19, 28, 37 on left and 16, 25, 34, 43 on right)
             for (int row = 1; row < 5; row++) {
                 // Skip these specific slots to make them available for the skill tree grid
                 int leftSlot = row * 9;
                 int rightSlot = row * 9 + 8;
-                
+
                 // Don't fill these edge slots with border - we'll use them for the skill tree
                 boolean isSpecialLeftSlot = (leftSlot == 10 || leftSlot == 19 || leftSlot == 28 || leftSlot == 37);
                 boolean isSpecialRightSlot = (rightSlot == 16 || rightSlot == 25 || rightSlot == 34 || rightSlot == 43);
-                
+
                 if (!isSpecialLeftSlot) {
                     // Left column (not a grid slot)
                     if (gui.getItem(leftSlot) == null) {
                         gui.setItem(leftSlot, borderPane);
                     }
                 }
-                
+
                 if (!isSpecialRightSlot) {
                     // Right column (not a grid slot)
                     if (gui.getItem(rightSlot) == null) {
@@ -510,8 +493,8 @@ public class SkillTreeGUI {
                 }
             }
         }
-        
-        // Fill the rest with black panes
+
+        // Fill the rest with filler panes
         for (int i = 0; i < gui.getSize(); i++) {
             if (gui.getItem(i) == null) {
                 gui.setItem(i, filler);
@@ -523,8 +506,9 @@ public class SkillTreeGUI {
      * Add info button to explain skill trees
      */
     private static void addInfoButton(Inventory gui, Skill skill, int tokenCount) {
-        ItemStack infoButton = new ItemStack(Material.BOOK);
+        ItemStack infoButton = new ItemStack(Material.PAPER);
         ItemMeta infoMeta = infoButton.getItemMeta();
+        infoMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         infoMeta.setDisplayName(ChatColor.GOLD + "Skill Tree Guide");
         
         List<String> infoLore = new ArrayList<>();
@@ -739,8 +723,9 @@ public class SkillTreeGUI {
      * Add info button with enhanced token tier explanation
      */
     private static void addInfoButton(Inventory gui, Skill skill, PlayerSkillTreeData treeData) {
-        ItemStack infoItem = new ItemStack(Material.KNOWLEDGE_BOOK);
+        ItemStack infoItem = new ItemStack(Material.PAPER);
         ItemMeta meta = infoItem.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.YELLOW + "✦ Skill Tree Guide ✦");
         
         List<String> lore = new ArrayList<>();
@@ -1271,9 +1256,10 @@ public static void setPlayerViewPosition(Player player, TreeGridPosition positio
     /**
  * Create a navigation button
     */
-    private static ItemStack createNavigationButton(Material material, String name, String direction) {
-        ItemStack button = new ItemStack(material);
+    private static ItemStack createNavigationButton(String name, String direction) {
+        ItemStack button = new ItemStack(Material.PAPER);
         ItemMeta meta = button.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.YELLOW + name);
         
         List<String> lore = new ArrayList<>();

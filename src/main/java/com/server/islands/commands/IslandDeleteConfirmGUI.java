@@ -5,11 +5,14 @@ import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.managers.IslandManager;
 
 import net.kyori.adventure.text.Component;
@@ -21,11 +24,12 @@ import net.kyori.adventure.text.format.TextDecoration;
 public class IslandDeleteConfirmGUI {
     
     public static void open(Player player, IslandManager islandManager) {
-        Inventory gui = Bukkit.createInventory(null, 27, Component.text("💀 Delete Island?"));
+        Inventory gui = GUIItems.create(GUIType.ISLAND_DELETE);
         
-        // Confirm button
-        ItemStack confirm = new ItemStack(Material.TNT);
+        // Confirm button - region: confirm [0,1,2,9,10,11,18,19,20]
+        ItemStack confirm = new ItemStack(Material.PAPER);
         ItemMeta confirmMeta = confirm.getItemMeta();
+        confirmMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         confirmMeta.displayName(Component.text("§4§lCONFIRM DELETE").decoration(TextDecoration.ITALIC, false));
         List<Component> confirmLore = new ArrayList<>();
         confirmLore.add(Component.text("§7Permanently delete your island").decoration(TextDecoration.ITALIC, false));
@@ -34,22 +38,24 @@ public class IslandDeleteConfirmGUI {
         confirmLore.add(Component.text("§cAll members will be removed!").decoration(TextDecoration.ITALIC, false));
         confirmMeta.lore(confirmLore);
         confirm.setItemMeta(confirmMeta);
-        gui.setItem(11, confirm);
-        
-        // Cancel button
-        ItemStack cancel = new ItemStack(Material.LIME_CONCRETE);
+        for (int s : new int[]{0, 1, 2, 9, 10, 11, 18, 19, 20}) gui.setItem(s, confirm);
+
+        // Cancel button - region: cancel [6,7,8,15,16,17,24,25,26]
+        ItemStack cancel = new ItemStack(Material.PAPER);
         ItemMeta cancelMeta = cancel.getItemMeta();
-        cancelMeta.displayName(Component.text("§a§lCANCEL").decoration(TextDecoration.ITALIC, false));
+        cancelMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        cancelMeta.displayName(net.kyori.adventure.text.Component.text("§a§lCANCEL").decoration(TextDecoration.ITALIC, false));
         List<Component> cancelLore = new ArrayList<>();
         cancelLore.add(Component.text("§7Return to island menu").decoration(TextDecoration.ITALIC, false));
         cancelLore.add(Component.text("§7Keep your island safe").decoration(TextDecoration.ITALIC, false));
         cancelMeta.lore(cancelLore);
         cancel.setItemMeta(cancelMeta);
-        gui.setItem(15, cancel);
+        for (int s : new int[]{6, 7, 8, 15, 16, 17, 24, 25, 26}) gui.setItem(s, cancel);
         
         // Warning
-        ItemStack warning = new ItemStack(Material.BARRIER);
+        ItemStack warning = new ItemStack(Material.PAPER);
         ItemMeta warningMeta = warning.getItemMeta();
+        warningMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         warningMeta.displayName(Component.text("§4§lDANGER!").decoration(TextDecoration.ITALIC, false));
         List<Component> warningLore = new ArrayList<>();
         warningLore.add(Component.text("§cDeleting your island will:").decoration(TextDecoration.ITALIC, false));
@@ -67,25 +73,7 @@ public class IslandDeleteConfirmGUI {
     }
     
     private static void fillEmpty(Inventory gui) {
-        ItemStack pane = new ItemStack(Material.RED_STAINED_GLASS_PANE);
-        ItemMeta meta = pane.getItemMeta();
-        meta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        pane.setItemMeta(meta);
-        
-        ItemStack borderPane = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta borderMeta = borderPane.getItemMeta();
-        borderMeta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        borderPane.setItemMeta(borderMeta);
-        
-        // Fill border (top and bottom rows) with black for danger
-        for (int i = 0; i < 9; i++) {
-            if (gui.getItem(i) == null) gui.setItem(i, borderPane);
-            if (gui.getItem(18 + i) == null) gui.setItem(18 + i, borderPane);
-        }
-        
-        // Fill remaining empty slots with red
-        for (int i = 9; i < 18; i++) {
-            if (gui.getItem(i) == null) gui.setItem(i, pane);
-        }
+        GUIItems.applyBorder(gui);
+        GUIItems.fillEmpty(gui);
     }
 }

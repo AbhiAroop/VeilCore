@@ -63,7 +63,7 @@ commands:
     usage: /cancel
   spawnmob:
     description: Spawn a custom mob
-    usage: /spawnmob <type>
+    usage: /spawnmob <type> [animation]
     permission: veilcore.spawnmob
   animdebug:
     description: Debug custom mob animations

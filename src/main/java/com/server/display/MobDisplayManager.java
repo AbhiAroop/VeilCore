@@ -1,10 +1,16 @@
 package com.server.display;
 
+import java.util.UUID;
+
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Animals;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Monster;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -25,6 +31,17 @@ public class MobDisplayManager implements Listener {
         // Check for both hostile and passive mobs
         if (entity instanceof Monster || entity instanceof Animals) {
             LivingEntity livingEntity = (LivingEntity) entity;
+
+            if (isBindingSummon(livingEntity)) {
+                new BukkitRunnable() {
+                    @Override
+                    public void run() {
+                        if (!entity.isDead()) updateBindingSummonDisplay(livingEntity);
+                    }
+                }.runTask(Main.getInstance());
+                return;
+            }
+
             if (!hasMMOTag(livingEntity) || Main.getInstance().getCustomEntityManager().isCustomMob(entity)) return;
 
             // Update display after one tick to ensure damage is applied
@@ -55,6 +72,7 @@ public class MobDisplayManager implements Listener {
             if (entity instanceof Monster || entity instanceof Animals) {
                 LivingEntity livingEntity = (LivingEntity) entity;
                 if (Main.getInstance().getCustomEntityManager().isCustomMob(entity)) continue;
+                if (isBindingSummon(livingEntity)) continue;
                 if (!livingEntity.isCustomNameVisible() || !hasMMOTag(livingEntity)) {
                     entity.remove(); // Despawn mobs without proper tag
                 }
@@ -63,17 +81,28 @@ public class MobDisplayManager implements Listener {
     }
 
     private void setupMobDisplay(LivingEntity entity) {
+        if (isBindingSummon(entity)) {
+            updateBindingSummonDisplay(entity);
+            entity.setCustomNameVisible(true);
+            entity.setMetadata(MOB_TAG_IDENTIFIER, new FixedMetadataValue(Main.getInstance(), true));
+            return;
+        }
+
         // Set format name
         String mobType = (entity instanceof Monster) ? "§c❈" : "§a❀"; // Hostile vs Passive indicator
-        
+
         updateMobDisplay(entity, mobType);
         entity.setCustomNameVisible(true);
-        
+
         // Add identifier to metadata
         entity.setMetadata(MOB_TAG_IDENTIFIER, new FixedMetadataValue(Main.getInstance(), true));
     }
 
     public void updateMobDisplay(LivingEntity entity) {
+        if (isBindingSummon(entity)) {
+            updateBindingSummonDisplay(entity);
+            return;
+        }
         String mobType = (entity instanceof Monster) ? "§c❈" : "§a❀";
         updateMobDisplay(entity, mobType);
     }
@@ -83,7 +112,7 @@ public class MobDisplayManager implements Listener {
         int level = 1;
         double maxHealth = entity.getMaxHealth();
         double currentHealth = Math.max(0, entity.getHealth()); // Ensure health doesn't show negative
-        
+
         // Format: [Lv.1] ❈ Zombie ❤ 20/20  (❈ for hostile, ❀ for passive)
         String displayName = String.format("%s[Lv.%d] %s %s%s %s❤ %.1f/%.1f",
             ChatColor.GRAY,
@@ -99,16 +128,46 @@ public class MobDisplayManager implements Listener {
         entity.setCustomName(displayName);
     }
 
+    private boolean isBindingSummon(LivingEntity entity) {
+        return entity.hasMetadata("binding_summon");
+    }
+
+    private void updateBindingSummonDisplay(LivingEntity entity) {
+        String ownerUuidStr = entity.getMetadata("binding_summon").get(0).asString();
+        Player owner = Bukkit.getPlayer(UUID.fromString(ownerUuidStr));
+
+        String ownerName = owner != null ? owner.getName() : "???";
+        double ownerHealth = owner != null ? owner.getHealth() : 0;
+        AttributeInstance ownerMaxAttr = owner != null ? owner.getAttribute(Attribute.MAX_HEALTH) : null;
+        double ownerMaxHealth = ownerMaxAttr != null ? ownerMaxAttr.getValue() : 20;
+
+        String mobName = formatMobName(entity.getType().toString());
+        double currentHealth = Math.max(0, entity.getHealth());
+        double maxHealth = entity.getMaxHealth();
+
+        String displayName = String.format(
+            "%s[%s%s%s] %s❀ %s%s %s❤ %.1f/%.1f %s| %s%.1f♥",
+            ChatColor.GRAY, ChatColor.GREEN, ownerName, ChatColor.GRAY,
+            ChatColor.GREEN,
+            ChatColor.WHITE, mobName,
+            ChatColor.RED, currentHealth, maxHealth,
+            ChatColor.DARK_GRAY,
+            ChatColor.RED, ownerHealth
+        );
+
+        entity.setCustomName(displayName);
+    }
+
     private String formatMobName(String entityType) {
         // Convert CAVE_SPIDER to Cave Spider
         String[] words = entityType.toLowerCase().split("_");
         StringBuilder formattedName = new StringBuilder();
-        
+
         for (String word : words) {
             if (formattedName.length() > 0) formattedName.append(" ");
             formattedName.append(word.substring(0, 1).toUpperCase()).append(word.substring(1));
         }
-        
+
         return formattedName.toString();
     }
 

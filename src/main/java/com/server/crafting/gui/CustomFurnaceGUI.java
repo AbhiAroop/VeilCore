@@ -20,6 +20,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import com.server.Main;
 import com.server.crafting.fuel.FuelRegistry;
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.crafting.furnace.FurnaceData;
 import com.server.crafting.furnace.FurnaceType;
 import com.server.crafting.manager.CustomFurnaceManager;
@@ -186,8 +188,14 @@ public class CustomFurnaceGUI {
         }
         
         // Create GUI
-        String title = String.format(GUI_TITLE_PATTERN, furnaceType.getColoredName());
-        Inventory gui = Bukkit.createInventory(null, layout.guiSize, title);
+        GUIType guiType = getGUITypeForFurnace(furnaceType);
+        Inventory gui;
+        if (guiType != null) {
+            gui = GUIItems.create(guiType);
+        } else {
+            String title = String.format(GUI_TITLE_PATTERN, furnaceType.getColoredName());
+            gui = Bukkit.createInventory(null, layout.guiSize, title);
+        }
         
         // Create the layout and load contents
         createFurnaceLayout(gui, furnaceData, layout);
@@ -244,22 +252,14 @@ public class CustomFurnaceGUI {
      * Step 3: Border system
      */
     private static void fillFurnaceBorder(Inventory gui) {
-        ItemStack borderGlass = createGlassPane(Material.GRAY_STAINED_GLASS_PANE, " ");
-        ItemStack cornerGlass = createGlassPane(Material.BLACK_STAINED_GLASS_PANE, " ");
-        
-        int size = gui.getSize();
-        int rows = size / 9;
-        
-        // Fill all slots with border glass
-        for (int i = 0; i < size; i++) {
-            gui.setItem(i, borderGlass);
+        // Fill all slots with filler panes
+        ItemStack filler = GUIItems.filler();
+        for (int i = 0; i < gui.getSize(); i++) {
+            gui.setItem(i, filler);
         }
-        
-        // Set corners with special glass
-        gui.setItem(0, cornerGlass);
-        gui.setItem(8, cornerGlass);
-        gui.setItem(size - 9, cornerGlass);
-        gui.setItem(size - 1, cornerGlass);
+
+        // Apply gold-themed border with corners
+        GUIItems.applyBorder(gui, "gold");
     }
     
     /**
@@ -1393,7 +1393,7 @@ public class CustomFurnaceGUI {
      * Create a glass pane with specified properties
      */
     private static ItemStack createGlassPane(Material material, String name) {
-        ItemStack pane = new ItemStack(material);
+        ItemStack pane = GUIItems.filler();
         ItemMeta meta = pane.getItemMeta();
         meta.setDisplayName(name);
         pane.setItemMeta(meta);
@@ -1404,7 +1404,7 @@ public class CustomFurnaceGUI {
      * Create a slot indicator item
      */
     private static ItemStack createSlotIndicator(Material material, String name, List<String> lore) {
-        ItemStack indicator = new ItemStack(material);
+        ItemStack indicator = GUIItems.divider();
         ItemMeta meta = indicator.getItemMeta();
         meta.setDisplayName(name);
         meta.setLore(lore);
@@ -1466,6 +1466,22 @@ public class CustomFurnaceGUI {
         // Compare locations to ensure it's the same furnace
         return playerFurnace.getLocation().equals(furnaceData.getLocation()) && 
             activeFurnaceGUIs.containsKey(player);
+    }
+
+    /**
+     * Map FurnaceType to GUIType for textured GUI creation
+     */
+    private static GUIType getGUITypeForFurnace(FurnaceType furnaceType) {
+        switch (furnaceType) {
+            case STONE_FURNACE: return GUIType.STONE_FURNACE;
+            case CLAY_KILN: return GUIType.CLAY_KILN;
+            case IRON_FORGE: return GUIType.IRON_FORGE;
+            case STEEL_FURNACE: return GUIType.STEEL_FURNACE;
+            case MAGMATIC_FORGE: return GUIType.MAGMATIC_FORGE;
+            case ARCANE_CRUCIBLE: return GUIType.ARCANE_CRUCIBLE;
+            case VOID_EXTRACTOR: return GUIType.VOID_EXTRACTOR;
+            default: return null;
+        }
     }
 
     /**

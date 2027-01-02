@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.logging.Level;
 
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
@@ -37,6 +39,7 @@ import com.server.profiles.ProfileManager;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 
 /** All equipment reads and writes happen on the server thread, after inventory transactions. */
 public final class StatScanManager implements Listener {
@@ -45,6 +48,8 @@ public final class StatScanManager implements Listener {
     private static final Set<io.papermc.paper.datacomponent.DataComponentType> IGNORED =
             Set.of(DataComponentTypes.DAMAGE, DataComponentTypes.REPAIR_COST);
 
+    private record PendingAttack(UUID target, int tick, float charge) {}
+
     private static final class Session {
         final Player player;
         final PlayerProfile profile;
@@ -52,6 +57,7 @@ public final class StatScanManager implements Listener {
         boolean queued;
         boolean inventoryDirty;
         boolean scanning;
+        PendingAttack pendingAttack;
 
         Session(Player player, PlayerProfile profile) {
             this.player = player;
@@ -61,6 +67,7 @@ public final class StatScanManager implements Listener {
 
     private final Main plugin;
     private final Map<UUID, Session> sessions = new HashMap<>();
+    private final Map<EntityDamageByEntityEvent, Float> attackCharges = new WeakHashMap<>();
 
     public StatScanManager(Main plugin) {
         this.plugin = plugin;
@@ -148,13 +155,41 @@ public final class StatScanManager implements Listener {
         queue(event.getPlayer(), false);
     }
 
-    // Packets may change the held slot and use the new item before the next server tick.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void attack(PrePlayerAttackEntityEvent event) {
+        if (!event.willAttack()) return;
+        Player player = event.getPlayer();
+        Session session = current(player);
+        if (session == null) return;
+
+        // A held-slot change can arrive in the same tick. Refresh before Paper uses the attack speed.
+        refresh(session, false, false);
+        // Paper resets the attack cooldown before it fires the damage event.
+        session.pendingAttack = new PendingAttack(event.getAttacked().getUniqueId(), Bukkit.getCurrentTick(),
+                player.getAttackCooldown());
+    }
+
+    // Packets may change equipment before a damage event and before the next server tick.
     @EventHandler(priority = EventPriority.LOWEST)
     public void damage(EntityDamageEvent event) {
         if (event.getEntity() instanceof Player target) ensureCurrent(target);
         if (event instanceof EntityDamageByEntityEvent hit && hit.getDamager() instanceof Player attacker) {
-            ensureCurrent(attacker);
+            Session session = current(attacker);
+            if (session == null) return;
+            refresh(session, false, false);
+
+            PendingAttack pending = session.pendingAttack;
+            if (pending != null && event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                    && pending.tick() == Bukkit.getCurrentTick() && pending.target().equals(event.getEntity().getUniqueId())) {
+                session.pendingAttack = null;
+                attackCharges.put(hit, pending.charge());
+            }
         }
+    }
+
+    public float getAttackCharge(EntityDamageByEntityEvent event, Player player) {
+        Float charge = attackCharges.get(event);
+        return charge != null ? charge : player.getAttackCooldown();
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

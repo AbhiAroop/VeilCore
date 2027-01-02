@@ -3,16 +3,16 @@ package com.server.profiles.skills.abilities.gui;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
-import org.bukkit.enchantments.Enchantment;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.skills.abilities.AbilityRegistry;
 import com.server.profiles.skills.core.Skill;
 
@@ -32,7 +32,7 @@ public class AbilitiesGUI {
      */
     public static void openAbilitiesMenu(Player player, Skill skill) {
         // Create inventory with 36 slots for a better layout
-        Inventory gui = Bukkit.createInventory(null, 36, GUI_TITLE_PREFIX + skill.getDisplayName());
+        Inventory gui = GUIItems.create(GUIType.ABILITIES);
         
         // Create decorative border
         createBorder(gui);
@@ -68,8 +68,9 @@ public class AbilitiesGUI {
         gui.setItem(22, tipsItem);
         
         // Add back button with improved design
-        ItemStack backButton = new ItemStack(Material.ARROW);
+        ItemStack backButton = new ItemStack(Material.PAPER);
         ItemMeta backMeta = backButton.getItemMeta();
+        backMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         backMeta.setDisplayName(ChatColor.RED + "« Back to Skill Details");
         
         // Add hidden data to identify which skill to go back to
@@ -93,31 +94,31 @@ public class AbilitiesGUI {
      * Create tips item to help players understand abilities
      */
     private static ItemStack createTipsItem() {
-        ItemStack item = new ItemStack(Material.BOOK);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.GOLD + "✦ About Abilities ✦");
-        
+
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         lore.add(ChatColor.GRAY + "Abilities are special powers that");
         lore.add(ChatColor.GRAY + "enhance your skill performance.");
         lore.add("");
-        
+
         lore.add(ChatColor.GOLD + "» " + ChatColor.YELLOW + "Types of Abilities:");
-        lore.add(ChatColor.LIGHT_PURPLE + "• " + ChatColor.WHITE + "Passive: " + 
+        lore.add(ChatColor.LIGHT_PURPLE + "• " + ChatColor.WHITE + "Passive: " +
                 ChatColor.GRAY + "Always active or toggleable");
-        lore.add(ChatColor.LIGHT_PURPLE + "• " + ChatColor.WHITE + "Active: " + 
+        lore.add(ChatColor.LIGHT_PURPLE + "• " + ChatColor.WHITE + "Active: " +
                 ChatColor.GRAY + "Trigger manually for effects");
         lore.add("");
-        
+
         lore.add(ChatColor.GOLD + "» " + ChatColor.YELLOW + "How to Unlock:");
         lore.add(ChatColor.GRAY + "Abilities are unlocked through the");
         lore.add(ChatColor.GRAY + "skill tree or reaching specific levels");
-        
+
         meta.setLore(lore);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         item.setItemMeta(meta);
-        
+
         return item;
     }
     
@@ -125,45 +126,12 @@ public class AbilitiesGUI {
      * Create item showing information about a skill
      */
     private static ItemStack createSkillInfoItem(Skill skill, Player player) {
-        Material icon;
-        
-        // Choose appropriate icon based on skill type
-        switch (skill.getId()) {
-            case "mining":
-                icon = Material.DIAMOND_PICKAXE;
-                break;
-            case "excavating":
-                icon = Material.DIAMOND_SHOVEL;
-                break;
-            case "fishing":
-                icon = Material.FISHING_ROD;
-                break;
-            case "farming":
-                icon = Material.DIAMOND_HOE;
-                break;
-            case "combat":
-                icon = Material.DIAMOND_SWORD;
-                break;
-            case "ore_extraction":
-                icon = Material.IRON_ORE;
-                break;
-            case "gem_carving":
-                icon = Material.EMERALD;
-                break;
-            default:
-                icon = Material.NETHER_STAR;
-        }
-        
-        ItemStack item = new ItemStack(icon);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+
         // Set display name with enhanced formatting
         meta.setDisplayName(ChatColor.GOLD + "✦ " + skill.getDisplayName() + " Abilities ✦");
-        
-        // Add enchanted glow for visual appeal
-        meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         
         // Create lore with better formatting
         List<String> lore = new ArrayList<>();
@@ -197,31 +165,26 @@ public class AbilitiesGUI {
     /**
      * Create an item for accessing a specific type of abilities
      */
-    private static ItemStack createTypeItem(Material icon, String name, String description, 
+    private static ItemStack createTypeItem(Material icon, String name, String description,
                                           String skillId, Player player, String abilityType) {
-        ItemStack item = new ItemStack(icon);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+
         // Set display name with improved formatting
         meta.setDisplayName(ChatColor.GOLD + name);
-        
+
         // Get counts of unlocked abilities
         AbilityRegistry registry = AbilityRegistry.getInstance();
         int unlocked = 0;
         int total = 0;
-        
+
         if ("PASSIVE".equals(abilityType)) {
             unlocked = registry.getUnlockedPassiveAbilities(player, skillId).size();
             total = registry.getPassiveAbilities(skillId).size();
         } else if ("ACTIVE".equals(abilityType)) {
             unlocked = registry.getUnlockedActiveAbilities(player, skillId).size();
             total = registry.getActiveAbilities(skillId).size();
-        }
-        
-        // Add glow effect if abilities are unlocked
-        if (unlocked > 0) {
-            meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         }
         
         // Create lore with better formatting
@@ -248,9 +211,8 @@ public class AbilitiesGUI {
         // Add skill ID and ability type for identification in GUI handler
         lore.add(ChatColor.BLACK + "SKILL:" + skillId);
         lore.add(ChatColor.BLACK + "ABILITY_TYPE:" + abilityType);
-        
+
         meta.setLore(lore);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         item.setItemMeta(meta);
         
         return item;
@@ -291,50 +253,13 @@ public class AbilitiesGUI {
      * Create decorative border for GUI
      */
     private static void createBorder(Inventory gui) {
-        ItemStack blue = createGlassPane(Material.BLUE_STAINED_GLASS_PANE);
-        ItemStack cyan = createGlassPane(Material.CYAN_STAINED_GLASS_PANE);
-        ItemStack corner = createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
-        
-        // Set corners
-        gui.setItem(0, corner);
-        gui.setItem(8, corner);
-        gui.setItem(gui.getSize() - 9, corner);
-        gui.setItem(gui.getSize() - 1, corner);
-        
-        // Top and bottom rows
-        for (int i = 1; i < 8; i++) {
-            gui.setItem(i, i % 2 == 0 ? blue : cyan);
-            gui.setItem(gui.getSize() - 9 + i, i % 2 == 0 ? blue : cyan);
-        }
-        
-        // Side borders
-        for (int i = 1; i <= 2; i++) {
-            gui.setItem(i * 9, i % 2 == 0 ? blue : cyan);
-            gui.setItem(i * 9 + 8, i % 2 == 0 ? blue : cyan);
-        }
+        GUIItems.applyBorder(gui, "purple");
     }
-    
+
     /**
-     * Create glass pane with empty name
-     */
-    private static ItemStack createGlassPane(Material material) {
-        ItemStack pane = new ItemStack(material);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(" ");
-        pane.setItemMeta(meta);
-        return pane;
-    }
-    
-    /**
-     * Fill empty slots with black glass panes
+     * Fill empty slots with filler panes
      */
     private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = createGlassPane(Material.BLACK_STAINED_GLASS_PANE);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        GUIItems.fillEmpty(gui);
     }
 }

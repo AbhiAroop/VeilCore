@@ -20,6 +20,9 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import com.server.Main;
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
+import com.server.gui.GUIItems;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.skills.abilities.AbilityRegistry;
@@ -48,42 +51,28 @@ public class AbilityGUIListener implements Listener {
             return;
         
         Player player = (Player) event.getWhoClicked();
+        GUIType type = GUIHolder.getType(event.getInventory());
         String title = event.getView().getTitle();
-        
+
         // Check if this is one of our ability GUIs
-        if (title.startsWith(AbilitiesGUI.GUI_TITLE_PREFIX)) {
+        if (type == GUIType.ABILITIES) {
             event.setCancelled(true);
-            
-            if (event.getCurrentItem() == null)
-                return;
-            
+            if (event.getCurrentItem() == null) return;
             handleAbilitiesMenuClick(player, event.getCurrentItem(), event.getClick());
         }
-        else if (title.startsWith("All Passive Abilities: ") || 
-                title.startsWith("All Active Abilities: ") ||
-                title.startsWith("Unlocked Passive Abilities: ") || 
-                title.startsWith("Unlocked Active Abilities: ")) {
+        else if (type == GUIType.ABILITY_LIST_PASSIVE || type == GUIType.ABILITY_LIST_ACTIVE) {
             event.setCancelled(true);
-            
-            if (event.getCurrentItem() == null)
-                return;
-            
+            if (event.getCurrentItem() == null) return;
             handleAbilityListClick(player, event.getCurrentItem(), title, event.getClick());
         }
         else if (title.equals("VeinMiner Config")) {
             event.setCancelled(true);
-            
-            if (event.getCurrentItem() == null)
-                return;
-            
+            if (event.getCurrentItem() == null) return;
             handleVeinMinerConfigClick(player, event.getCurrentItem());
         }
         else if (title.equals("OreConduit Config")) {
             event.setCancelled(true);
-            
-            if (event.getCurrentItem() == null)
-                return;
-            
+            if (event.getCurrentItem() == null) return;
             handleOreConduitConfigClick(player, event.getCurrentItem());
         }
     }
@@ -402,8 +391,8 @@ public class AbilityGUIListener implements Listener {
         }
         
         // Handle back button - FIXED to match the actual button name with "«" symbol
-        else if (clickedItem.getType() == Material.ARROW && 
-                (displayName.equals(ChatColor.RED + "« Back to Skill Details") || 
+        else if (clickedItem.getType() == Material.PAPER &&
+                (displayName.equals(ChatColor.RED + "« Back to Skill Details") ||
                 displayName.equals(ChatColor.RED + "Back to Skill Details"))) {
             player.closeInventory();
             
@@ -437,7 +426,7 @@ public class AbilityGUIListener implements Listener {
         }
         
         // Handle help/tips button
-        else if (clickedItem.getType() == Material.BOOK && 
+        else if (clickedItem.getType() == Material.PAPER &&
                 displayName.contains("About Abilities")) {
             // Just display a tooltip or do nothing - it's informational
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.2f);
@@ -470,11 +459,9 @@ public class AbilityGUIListener implements Listener {
         if (abilityId == null) {
             // Handle other types of clicks
             
-            // Check for additional toggle buttons
-            if (clickedItem.getType() == Material.MAP || 
-                clickedItem.getType() == Material.HOPPER ||
-                clickedItem.getType() == Material.CHEST || 
-                clickedItem.getType() == Material.ENDER_CHEST) {
+            // Check for additional toggle buttons (now all use PAPER with blank model)
+            if (clickedItem.getType() == Material.MAP ||
+                clickedItem.getType() == Material.PAPER) {
                 
                 String toggleShowAll = extractValueFromLore(clickedItem, "TOGGLE_SHOW_ALL:");
                 if (toggleShowAll != null) {
@@ -495,7 +482,7 @@ public class AbilityGUIListener implements Listener {
             }
             
             // Handle back button - account for both formats with and without fancy characters
-            if (clickedItem.getType() == Material.ARROW && 
+            if (clickedItem.getType() == Material.PAPER &&
                 (clickedItem.getItemMeta().getDisplayName().equals(ChatColor.RED + "Back to Abilities") ||
                 clickedItem.getItemMeta().getDisplayName().equals(ChatColor.RED + "« Back to Abilities"))) {
                 player.closeInventory();
@@ -521,7 +508,8 @@ public class AbilityGUIListener implements Listener {
             }
             
             // Handle the help button
-            if (clickedItem.getType() == Material.KNOWLEDGE_BOOK) {
+            if (clickedItem.getType() == Material.PAPER &&
+                clickedItem.hasItemMeta() && clickedItem.getItemMeta().getDisplayName().contains("Help & Usage")) {
                 player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.0f);
                 return; // Just show the tooltip info
             }
@@ -677,34 +665,11 @@ public class AbilityGUIListener implements Listener {
         int rows = 5;
         Inventory inv = Bukkit.createInventory(null, rows * 9, title);
         
-        // Fill background with glass panes for a cleaner look
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta fillerMeta = filler.getItemMeta();
-        fillerMeta.setDisplayName(" ");
-        filler.setItemMeta(fillerMeta);
-        
-        // Fill all slots with the filler
-        for (int i = 0; i < inv.getSize(); i++) {
-            inv.setItem(i, filler);
-        }
-        
-        // Add decorative border
-        ItemStack borderPane = new ItemStack(Material.BLUE_STAINED_GLASS_PANE);
-        ItemMeta borderMeta = borderPane.getItemMeta();
-        borderMeta.setDisplayName(" ");
-        borderPane.setItemMeta(borderMeta);
-        
-        // Top and bottom rows border
-        for (int i = 0; i < 9; i++) {
-            inv.setItem(i, borderPane); // Top row
-            inv.setItem(36 + i, borderPane); // Bottom row
-        }
-        
-        // Side borders (excluding the corners which are already set)
-        for (int row = 1; row < 4; row++) {
-            inv.setItem(row * 9, borderPane); // Left side
-            inv.setItem(row * 9 + 8, borderPane); // Right side
-        }
+        // Fill all slots with filler
+        GUIItems.fillEmpty(inv);
+
+        // Apply decorative border
+        GUIItems.applyBorder(inv, "purple");
         
         // Info item - now with a more detailed and visually appealing design
         ItemStack infoItem = new ItemStack(Material.NETHERITE_PICKAXE);
@@ -911,32 +876,11 @@ public class AbilityGUIListener implements Listener {
         int rows = 3;
         Inventory inv = Bukkit.createInventory(null, rows * 9, title);
         
-        // Fill background with glass panes
-        ItemStack filler = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
-        ItemMeta fillerMeta = filler.getItemMeta();
-        fillerMeta.setDisplayName(" ");
-        filler.setItemMeta(fillerMeta);
-        
-        // Fill all slots with the filler
-        for (int i = 0; i < inv.getSize(); i++) {
-            inv.setItem(i, filler);
-        }
-        
-        // Add decorative border
-        ItemStack borderPane = new ItemStack(Material.BLUE_STAINED_GLASS_PANE);
-        ItemMeta borderMeta = borderPane.getItemMeta();
-        borderMeta.setDisplayName(" ");
-        borderPane.setItemMeta(borderMeta);
-        
-        // Top and bottom row borders
-        for (int i = 0; i < 9; i++) {
-            if (i != 4) { // Skip center of top row for main display
-                inv.setItem(i, borderPane);
-            }
-            if (i != 0 && i != 8) { // Skip bottom corners for save/cancel buttons
-                inv.setItem(18 + i, borderPane);
-            }
-        }
+        // Fill all slots with filler
+        GUIItems.fillEmpty(inv);
+
+        // Apply decorative border
+        GUIItems.applyBorder(inv, "purple");
         
         // Info item - This is the central display now
         ItemStack infoItem = new ItemStack(Material.CONDUIT);

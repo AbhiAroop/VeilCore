@@ -5,11 +5,14 @@ import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.data.PlayerIsland;
 import com.server.islands.managers.IslandManager;
 
@@ -43,7 +46,7 @@ public class IslandShopGUI {
                 }
                 
                 org.bukkit.Bukkit.getScheduler().runTask(islandManager.getPlugin(), () -> {
-                    Inventory gui = Bukkit.createInventory(null, 54, GUI_TITLE);
+                    Inventory gui = GUIItems.create(GUIType.ISLAND_SHOP);
                     
                     // Add cyan borders first
                     addBorders(gui);
@@ -70,46 +73,23 @@ public class IslandShopGUI {
      * Add cyan border decoration around the GUI
      */
     private static void addBorders(Inventory gui) {
-        ItemStack border = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
-        ItemMeta meta = border.getItemMeta();
-        meta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        border.setItemMeta(meta);
-        
-        // Top and bottom rows (0-8, 45-53)
-        for (int i = 0; i < 9; i++) {
-            gui.setItem(i, border.clone());
-            gui.setItem(45 + i, border.clone());
-        }
-        
-        // Left and right columns
-        for (int row = 1; row < 5; row++) {
-            gui.setItem(row * 9, border.clone());
-            gui.setItem(row * 9 + 8, border.clone());
-        }
+        GUIItems.applyBorder(gui, "cyan");
     }
     
     /**
      * Fill empty slots with black glass decoration
      */
     private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta meta = filler.getItemMeta();
-        meta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        filler.setItemMeta(meta);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        GUIItems.fillEmpty(gui);
     }
     
     /**
      * Add island information display
      */
     private static void addIslandInfo(Inventory gui, PlayerIsland island, Player player) {
-        ItemStack info = new ItemStack(Material.EMERALD);
+        ItemStack info = new ItemStack(Material.PAPER);
         ItemMeta meta = info.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.displayName(Component.text("Island Tokens", NamedTextColor.GREEN, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
         
@@ -128,7 +108,8 @@ public class IslandShopGUI {
         
         meta.lore(lore);
         info.setItemMeta(meta);
-        gui.setItem(4, info);
+        // tokens display - region: tokens [47,48,49,50,51]
+        for (int s : new int[]{47, 48, 49, 50, 51}) gui.setItem(s, info);
     }
     
     /**
@@ -137,10 +118,11 @@ public class IslandShopGUI {
     private static void addShopItems(Inventory gui, PlayerIsland island) {
         int currentLevel = island.getIslandLevel();
         int currentTokens = island.getIslandTokens();
-        
-        // Test item: Mycelium
-        addShopItem(gui, 20, Material.MYCELIUM, 
-            "Mycelium Block", 
+
+        // Shop slots from slots.json: good_1-5 [11,12,13,14,15], good_6-10 [29,30,31,32,33]
+        // Test item: Mycelium (good_1, slot 11)
+        addShopItem(gui, 11, Material.MYCELIUM,
+            "Mycelium Block",
             50, // cost in tokens
             1,  // required island level
             64, // quantity
@@ -151,13 +133,14 @@ public class IslandShopGUI {
                 "",
                 "§eLeft-click to purchase 1 stack"
             ));
-        
-        // Placeholder for more items
-        addPlaceholderItem(gui, 21, "Coming Soon!", Material.BARRIER);
-        addPlaceholderItem(gui, 22, "Coming Soon!", Material.BARRIER);
-        addPlaceholderItem(gui, 23, "Coming Soon!", Material.BARRIER);
-        addPlaceholderItem(gui, 24, "Coming Soon!", Material.BARRIER);
-        
+
+        // Placeholder for more items (good_2 through good_5)
+        addPlaceholderItem(gui, 12, "Coming Soon!", Material.BARRIER);
+        addPlaceholderItem(gui, 13, "Coming Soon!", Material.BARRIER);
+        addPlaceholderItem(gui, 14, "Coming Soon!", Material.BARRIER);
+        addPlaceholderItem(gui, 15, "Coming Soon!", Material.BARRIER);
+
+        // good_6 through good_10
         addPlaceholderItem(gui, 29, "Coming Soon!", Material.BARRIER);
         addPlaceholderItem(gui, 30, "Coming Soon!", Material.BARRIER);
         addPlaceholderItem(gui, 31, "Coming Soon!", Material.BARRIER);
@@ -171,8 +154,9 @@ public class IslandShopGUI {
     private static void addShopItem(Inventory gui, int slot, Material material, String name,
                                     int tokenCost, int requiredLevel, int quantity,
                                     int playerLevel, int playerTokens, List<String> description) {
-        ItemStack item = new ItemStack(material);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         boolean canAfford = playerTokens >= tokenCost;
         boolean levelUnlocked = playerLevel >= requiredLevel;
@@ -234,8 +218,9 @@ public class IslandShopGUI {
      * Add a placeholder item for future shop items
      */
     private static void addPlaceholderItem(Inventory gui, int slot, String name, Material material) {
-        ItemStack item = new ItemStack(material);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.displayName(Component.text(name, NamedTextColor.DARK_GRAY)
             .decoration(TextDecoration.ITALIC, false));
         
@@ -254,8 +239,9 @@ public class IslandShopGUI {
      * Add back button to return to island menu
      */
     private static void addBackButton(Inventory gui) {
-        ItemStack backButton = new ItemStack(Material.BARRIER);
+        ItemStack backButton = new ItemStack(Material.PAPER);
         ItemMeta meta = backButton.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.displayName(Component.text("Back", NamedTextColor.RED, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
         
@@ -265,7 +251,8 @@ public class IslandShopGUI {
         
         meta.lore(lore);
         backButton.setItemMeta(meta);
-        gui.setItem(49, backButton);
+        // back - region: back [45]
+        gui.setItem(45, backButton);
     }
     
     /**

@@ -5,12 +5,14 @@ import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.managers.IslandManager;
 
 import net.kyori.adventure.text.Component;
@@ -20,106 +22,149 @@ import net.kyori.adventure.text.format.TextDecoration;
  * GUI for inviting players to island
  */
 public class IslandInviteGUI {
-    
+
     private static final String GUI_TITLE = "📨 Invite Player";
-    
+    private static final int[] HEAD_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
+    private static final int PLAYERS_PER_PAGE = HEAD_SLOTS.length;
+
     public static void open(Player player, IslandManager islandManager) {
-        Inventory gui = Bukkit.createInventory(null, 54, Component.text(GUI_TITLE));
-        
-        int slot = 10;
+        open(player, islandManager, 1);
+    }
+
+    public static void open(Player player, IslandManager islandManager, int page) {
+        Inventory gui = GUIItems.create(GUIType.ISLAND_INVITE);
+
+        List<Player> candidates = new ArrayList<>();
         for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-            if (onlinePlayer.equals(player)) continue;
-            if (slot >= 44) break;
-            
-            ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
-            SkullMeta meta = (SkullMeta) skull.getItemMeta();
-            
-            meta.setOwningPlayer(onlinePlayer);
+            if (!onlinePlayer.equals(player)) candidates.add(onlinePlayer);
+        }
+
+        int totalPages = Math.max(1, (int) Math.ceil((double) candidates.size() / PLAYERS_PER_PAGE));
+        int currentPage = Math.max(1, Math.min(page, totalPages));
+        int startIndex = (currentPage - 1) * PLAYERS_PER_PAGE;
+        int endIndex = Math.min(startIndex + PLAYERS_PER_PAGE, candidates.size());
+
+        int slotIdx = 0;
+        for (int i = startIndex; i < endIndex; i++) {
+            Player onlinePlayer = candidates.get(i);
+
+            ItemStack skull = new ItemStack(Material.PAPER);
+            ItemMeta meta = skull.getItemMeta();
+
+            meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
             meta.displayName(Component.text("§a§l" + onlinePlayer.getName())
                 .decoration(TextDecoration.ITALIC, false));
-            
+
             List<Component> lore = new ArrayList<>();
             lore.add(Component.text("§7Click to invite this player").decoration(TextDecoration.ITALIC, false));
             lore.add(Component.text("§7to your island").decoration(TextDecoration.ITALIC, false));
             lore.add(Component.text("").decoration(TextDecoration.ITALIC, false));
             lore.add(Component.text("§eClick to invite!").decoration(TextDecoration.ITALIC, false));
-            
+
             meta.lore(lore);
             skull.setItemMeta(meta);
-            
-            gui.setItem(slot, skull);
-            slot++;
-            if (slot % 9 == 8) slot += 2;
+
+            gui.setItem(HEAD_SLOTS[slotIdx], skull);
+            slotIdx++;
         }
-        
-        // Back button
-        gui.setItem(49, createBackButton());
-        
+
+        // Header - region: header [4]
+        gui.setItem(4, createHeaderItem(candidates.size(), currentPage, totalPages));
+
+        // Back button - region: back [45]
+        gui.setItem(45, createBackButton());
+
+        // Prev button - region: prev [48]
+        if (currentPage > 1) {
+            gui.setItem(48, createPrevButton(currentPage));
+        }
+
+        // Next button - region: next [50]
+        if (currentPage < totalPages) {
+            gui.setItem(50, createNextButton(currentPage));
+        }
+
+        // Help - region: help [53]
+        gui.setItem(53, createHelpButton());
+
         fillEmpty(gui);
         player.openInventory(gui);
     }
-    
-    private static ItemStack createMenuItem(Material material, String name, String... lore) {
-        ItemStack item = new ItemStack(material);
+
+    private static ItemStack createHeaderItem(int playerCount, int currentPage, int totalPages) {
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
-        meta.displayName(Component.text(name).decoration(TextDecoration.ITALIC, false));
-        
-        List<Component> loreList = new ArrayList<>();
-        for (String line : lore) {
-            loreList.add(Component.text(line).decoration(TextDecoration.ITALIC, false));
-        }
-        meta.lore(loreList);
-        
-        item.setItemMeta(meta);
-        return item;
-    }
-    
-    private static ItemStack createBackButton() {
-        ItemStack item = new ItemStack(Material.BARRIER);
-        ItemMeta meta = item.getItemMeta();
-        
-        meta.displayName(Component.text("❌ Back", net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.TextDecoration.BOLD)
-            .decoration(TextDecoration.ITALIC, false));
-        
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        meta.displayName(Component.text("§a§lInvite Player").decoration(TextDecoration.ITALIC, false));
         List<Component> lore = new ArrayList<>();
         lore.add(Component.empty());
-        lore.add(Component.text("Return to island menu", net.kyori.adventure.text.format.NamedTextColor.GRAY)
-            .decoration(TextDecoration.ITALIC, false));
-        
+        lore.add(Component.text("§7Available Players: §e" + playerCount).decoration(TextDecoration.ITALIC, false));
+        lore.add(Component.text("§7Page: §e" + currentPage + "§7/§e" + totalPages).decoration(TextDecoration.ITALIC, false));
         meta.lore(lore);
         item.setItemMeta(meta);
         return item;
     }
-    
+
+    private static ItemStack createBackButton() {
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        meta.displayName(Component.text("❌ Back", net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.TextDecoration.BOLD)
+            .decoration(TextDecoration.ITALIC, false));
+
+        List<Component> lore = new ArrayList<>();
+        lore.add(Component.empty());
+        lore.add(Component.text("Return to island menu", net.kyori.adventure.text.format.NamedTextColor.GRAY)
+            .decoration(TextDecoration.ITALIC, false));
+
+        meta.lore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static ItemStack createPrevButton(int currentPage) {
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        meta.displayName(Component.text("← Previous Page", net.kyori.adventure.text.format.NamedTextColor.YELLOW)
+            .decoration(TextDecoration.ITALIC, false));
+        List<Component> lore = new ArrayList<>();
+        lore.add(Component.text("§7Page " + (currentPage - 1)).decoration(TextDecoration.ITALIC, false));
+        meta.lore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static ItemStack createNextButton(int currentPage) {
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        meta.displayName(Component.text("Next Page →", net.kyori.adventure.text.format.NamedTextColor.YELLOW)
+            .decoration(TextDecoration.ITALIC, false));
+        List<Component> lore = new ArrayList<>();
+        lore.add(Component.text("§7Page " + (currentPage + 1)).decoration(TextDecoration.ITALIC, false));
+        meta.lore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static ItemStack createHelpButton() {
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        meta.displayName(Component.text("§e§lHelp").decoration(TextDecoration.ITALIC, false));
+        List<Component> lore = new ArrayList<>();
+        lore.add(Component.empty());
+        lore.add(Component.text("§7Click a player to send").decoration(TextDecoration.ITALIC, false));
+        lore.add(Component.text("§7them an island invite.").decoration(TextDecoration.ITALIC, false));
+        meta.lore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
     private static void fillEmpty(Inventory gui) {
-        ItemStack decoration = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta meta = decoration.getItemMeta();
-        meta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        decoration.setItemMeta(meta);
-        
-        ItemStack borderDecoration = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
-        ItemMeta borderMeta = borderDecoration.getItemMeta();
-        borderMeta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        borderDecoration.setItemMeta(borderMeta);
-        
-        // Fill border (top and bottom rows)
-        for (int i = 0; i < 9; i++) {
-            if (gui.getItem(i) == null) gui.setItem(i, borderDecoration);
-            if (gui.getItem(45 + i) == null) gui.setItem(45 + i, borderDecoration);
-        }
-        
-        // Fill side borders (left and right columns)
-        for (int i = 1; i < 5; i++) {
-            if (gui.getItem(i * 9) == null) gui.setItem(i * 9, borderDecoration); // Left side
-            if (gui.getItem(i * 9 + 8) == null) gui.setItem(i * 9 + 8, borderDecoration); // Right side
-        }
-        
-        // Fill remaining empty slots
-        for (int i = 9; i < 45; i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, decoration);
-            }
-        }
+        GUIItems.applyBorder(gui, "cyan");
+        GUIItems.fillEmpty(gui);
     }
 }

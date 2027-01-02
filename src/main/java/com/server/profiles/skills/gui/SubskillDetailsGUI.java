@@ -5,16 +5,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
-import org.bukkit.enchantments.Enchantment;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.skills.core.Skill;
@@ -124,7 +124,7 @@ public class SubskillDetailsGUI {
         
         // Create inventory
         String title = GUI_TITLE_PREFIX + subskill.getDisplayName() + " Details" + GUI_TITLE_SUFFIX;
-        Inventory gui = Bukkit.createInventory(null, 54, title);
+        Inventory gui = GUIItems.create(GUIType.SUBSKILL_CODEX);
         
         // Get player profile
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
@@ -275,15 +275,9 @@ public class SubskillDetailsGUI {
      * Create a detailed header item for the subskill (slot 4)
      */
     private static ItemStack createSubskillHeaderItem(Skill subskill, SkillLevel level) {
-        Material icon = getSubskillIcon(subskill);
-        ItemStack item = new ItemStack(icon);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
-        // Add glow effect if max level
-        if (level.getLevel() >= subskill.getMaxLevel()) {
-            meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        }
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.setDisplayName(ChatColor.GOLD + "✦ " + ChatColor.AQUA + subskill.getDisplayName() + ChatColor.GOLD + " ✦");
         
@@ -327,8 +321,9 @@ public class SubskillDetailsGUI {
      * Create a back button for subskill details GUI
      */
     private static ItemStack createBackButton(Skill subskill) {
-        ItemStack backButton = new ItemStack(Material.ARROW);
+        ItemStack backButton = new ItemStack(Material.PAPER);
         ItemMeta meta = backButton.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.RED + "« Back to " + subskill.getDisplayName() + " Details");
         
         List<String> lore = new ArrayList<>();
@@ -347,8 +342,9 @@ public class SubskillDetailsGUI {
      * Create a help button for subskill details GUI
      */
     private static ItemStack createHelpButton(Skill subskill) {
-        ItemStack item = new ItemStack(Material.KNOWLEDGE_BOOK);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.YELLOW + "✦ Help & Information");
         
         List<String> lore = new ArrayList<>();
@@ -401,20 +397,16 @@ public class SubskillDetailsGUI {
      * Create a simple ore item showing XP value and unlock status
      */
     private static ItemStack createOreItem(String oreType, boolean unlocked, int playerLevel) {
-        Material oreMaterial = ORE_MATERIALS.getOrDefault(oreType, Material.STONE);
-        ItemStack item = new ItemStack(oreMaterial);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+
         // Get ore display name
         String displayName = formatOreName(oreType);
         double xpValue = ORE_XP_VALUES.getOrDefault(oreType, 0.0);
-        
+
         if (unlocked) {
             meta.setDisplayName(ChatColor.GREEN + "✓ " + ChatColor.WHITE + displayName);
-            
-            // Add glow for unlocked ores
-            meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         } else {
             meta.setDisplayName(ChatColor.RED + "✗ " + ChatColor.GRAY + displayName + " (Locked)");
         }
@@ -452,22 +444,18 @@ public class SubskillDetailsGUI {
      * Create a simple gem item showing XP value and unlock status
      */
     private static ItemStack createGemItem(String gemType, boolean unlocked, int playerLevel) {
-        Material gemMaterial = GEM_MATERIALS.getOrDefault(gemType, Material.QUARTZ);
-        ItemStack item = new ItemStack(gemMaterial);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+
         // Get gem display name and properties
         String displayName = formatGemName(gemType);
         double xpValue = GEM_XP_VALUES.getOrDefault(gemType, 100.0);
         String rarity = getGemRarity(gemType);
         ChatColor rarityColor = getRarityColor(rarity);
-        
+
         if (unlocked) {
             meta.setDisplayName(ChatColor.GREEN + "✓ " + rarityColor + displayName);
-            
-            // Add glow for unlocked gems
-            meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         } else {
             meta.setDisplayName(ChatColor.RED + "✗ " + ChatColor.GRAY + displayName + " (Locked)");
         }
@@ -576,33 +564,7 @@ public class SubskillDetailsGUI {
      * Create decorative border with accent corners
      */
     private static void createBorder(Inventory gui) {
-        ItemStack borderItem = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
-        ItemMeta borderMeta = borderItem.getItemMeta();
-        borderMeta.setDisplayName(" ");
-        borderItem.setItemMeta(borderMeta);
-        
-        // Top and bottom borders
-        for (int i = 0; i < 9; i++) {
-            gui.setItem(i, borderItem);
-            gui.setItem(45 + i, borderItem);
-        }
-        
-        // Side borders
-        for (int i = 1; i < 5; i++) {
-            gui.setItem(i * 9, borderItem);
-            gui.setItem(i * 9 + 8, borderItem);
-        }
-        
-        // Accent corners with colored glass
-        ItemStack accentItem = new ItemStack(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
-        ItemMeta accentMeta = accentItem.getItemMeta();
-        accentMeta.setDisplayName(" ");
-        accentItem.setItemMeta(accentMeta);
-        
-        gui.setItem(0, accentItem);  // Top left
-        gui.setItem(8, accentItem);  // Top right
-        gui.setItem(45, accentItem); // Will be replaced by back button
-        gui.setItem(53, accentItem); // Will be replaced by help button
+        GUIItems.applyBorder(gui, "purple");
     }
 
     /**

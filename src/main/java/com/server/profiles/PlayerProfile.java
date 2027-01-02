@@ -69,7 +69,7 @@ public class PlayerProfile {
         this.inventoryContents = new ItemStack[36]; // Main inventory
         this.armorContents = new ItemStack[4]; // Armor slots
         this.extraContents = new ItemStack[1]; // Off-hand slot
-        this.worldName = "world"; // Default world
+        this.worldName = Bukkit.getWorlds().get(0).getName();
         this.x = 0;
         this.y = 64; // Default spawn height
         this.z = 0;

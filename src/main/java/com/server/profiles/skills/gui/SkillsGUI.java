@@ -3,14 +3,16 @@ package com.server.profiles.skills.gui;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.skills.core.Skill;
@@ -23,98 +25,93 @@ import com.server.profiles.skills.data.SkillLevel;
  */
 public class SkillsGUI {
 
-    private static final String GUI_TITLE = "✦ Skills Menu ✦";
-    
     /**
      * Open the skills menu for a player
      */
     public static void openSkillsMenu(Player player) {
-        // Create inventory with improved size (45 slots for better layout)
-        Inventory gui = Bukkit.createInventory(null, 45, GUI_TITLE);
-        
+        // Create inventory (6 rows / 54 slots with font-glyph title)
+        Inventory gui = GUIItems.create(GUIType.SKILLS);
+
         // Get player profile
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
         if (activeSlot == null) {
             player.sendMessage(ChatColor.RED + "You need to select a profile first!");
             return;
         }
-        
+
         PlayerProfile profile = ProfileManager.getInstance().getProfiles(player.getUniqueId())[activeSlot];
         if (profile == null) return;
-        
-        // Create fancy border for the top
-        createBorder(gui);
-        
-        // Display skills in a circular pattern around the center
-        
-        // Mining skill (top left)
-        Skill miningSkill = SkillRegistry.getInstance().getSkill(SkillType.MINING);
-        if (miningSkill != null) {
-            SkillLevel miningLevel = profile.getSkillData().getSkillLevel(miningSkill);
-            ItemStack miningItem = createSkillItem(player, profile, miningSkill, miningLevel, Material.DIAMOND_PICKAXE);
-            gui.setItem(11, miningItem);
-        }
-        
-        // Excavating skill (top right)
-        Skill excavatingSkill = SkillRegistry.getInstance().getSkill(SkillType.EXCAVATING);
-        if (excavatingSkill != null) {
-            SkillLevel excavatingLevel = profile.getSkillData().getSkillLevel(excavatingSkill);
-            ItemStack excavatingItem = createSkillItem(player, profile, excavatingSkill, excavatingLevel, Material.DIAMOND_SHOVEL);
-            gui.setItem(15, excavatingItem);
-        }
-        
-        // Fishing skill (middle left)
-        Skill fishingSkill = SkillRegistry.getInstance().getSkill(SkillType.FISHING);
-        if (fishingSkill != null) {
-            SkillLevel fishingLevel = profile.getSkillData().getSkillLevel(fishingSkill);
-            ItemStack fishingItem = createSkillItem(player, profile, fishingSkill, fishingLevel, Material.FISHING_ROD);
-            gui.setItem(20, fishingItem);
-        }
-        
-        // Farming skill (middle right)
-        Skill farmingSkill = SkillRegistry.getInstance().getSkill(SkillType.FARMING);
-        if (farmingSkill != null) {
-            SkillLevel farmingLevel = profile.getSkillData().getSkillLevel(farmingSkill);
-            ItemStack farmingItem = createSkillItem(player, profile, farmingSkill, farmingLevel, Material.DIAMOND_HOE);
-            gui.setItem(24, farmingItem);
-        }
-        
-        // Combat skill (bottom center)
+
+        // Combat skill (slots 3,4,5,12,13,14)
         Skill combatSkill = SkillRegistry.getInstance().getSkill(SkillType.COMBAT);
         if (combatSkill != null) {
             SkillLevel combatLevel = profile.getSkillData().getSkillLevel(combatSkill);
             ItemStack combatItem = createSkillItem(player, profile, combatSkill, combatLevel, Material.DIAMOND_SWORD);
-            gui.setItem(31, combatItem);
+            for (int s : new int[]{3, 4, 5, 12, 13, 14}) gui.setItem(s, combatItem);
         }
-        
-        // Add center info item with player stats
+
+        // Mining skill (slots 9,10,11,18,19,20)
+        Skill miningSkill = SkillRegistry.getInstance().getSkill(SkillType.MINING);
+        if (miningSkill != null) {
+            SkillLevel miningLevel = profile.getSkillData().getSkillLevel(miningSkill);
+            ItemStack miningItem = createSkillItem(player, profile, miningSkill, miningLevel, Material.DIAMOND_PICKAXE);
+            for (int s : new int[]{9, 10, 11, 18, 19, 20}) gui.setItem(s, miningItem);
+        }
+
+        // Excavating skill (slots 15,16,17,24,25,26)
+        Skill excavatingSkill = SkillRegistry.getInstance().getSkill(SkillType.EXCAVATING);
+        if (excavatingSkill != null) {
+            SkillLevel excavatingLevel = profile.getSkillData().getSkillLevel(excavatingSkill);
+            ItemStack excavatingItem = createSkillItem(player, profile, excavatingSkill, excavatingLevel, Material.DIAMOND_SHOVEL);
+            for (int s : new int[]{15, 16, 17, 24, 25, 26}) gui.setItem(s, excavatingItem);
+        }
+
+        // Fishing skill (slots 28,29,30,37,38,39)
+        Skill fishingSkill = SkillRegistry.getInstance().getSkill(SkillType.FISHING);
+        if (fishingSkill != null) {
+            SkillLevel fishingLevel = profile.getSkillData().getSkillLevel(fishingSkill);
+            ItemStack fishingItem = createSkillItem(player, profile, fishingSkill, fishingLevel, Material.FISHING_ROD);
+            for (int s : new int[]{28, 29, 30, 37, 38, 39}) gui.setItem(s, fishingItem);
+        }
+
+        // Farming skill (slots 32,33,34,41,42,43)
+        Skill farmingSkill = SkillRegistry.getInstance().getSkill(SkillType.FARMING);
+        if (farmingSkill != null) {
+            SkillLevel farmingLevel = profile.getSkillData().getSkillLevel(farmingSkill);
+            ItemStack farmingItem = createSkillItem(player, profile, farmingSkill, farmingLevel, Material.DIAMOND_HOE);
+            for (int s : new int[]{32, 33, 34, 41, 42, 43}) gui.setItem(s, farmingItem);
+        }
+
+        // Player summary (slot 22)
         ItemStack infoItem = createInfoItem(player, profile);
         gui.setItem(22, infoItem);
-        
-        // Add back button (bottom left)
-        ItemStack backButton = new ItemStack(Material.ARROW);
+
+        // Back button (slot 45)
+        ItemStack backButton = new ItemStack(Material.PAPER);
         ItemMeta backMeta = backButton.getItemMeta();
+        backMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         backMeta.setDisplayName(ChatColor.RED + "« Back to Menu");
         List<String> backLore = new ArrayList<>();
         backLore.add(ChatColor.GRAY + "Return to the main menu");
         backMeta.setLore(backLore);
         backButton.setItemMeta(backMeta);
-        gui.setItem(36, backButton);
-        
-        // Add help button (bottom right)
-        ItemStack helpButton = new ItemStack(Material.KNOWLEDGE_BOOK);
+        gui.setItem(45, backButton);
+
+        // Help button (slot 53)
+        ItemStack helpButton = new ItemStack(Material.PAPER);
         ItemMeta helpMeta = helpButton.getItemMeta();
+        helpMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         helpMeta.setDisplayName(ChatColor.YELLOW + "How Skills Work");
         List<String> helpLore = new ArrayList<>();
         helpLore.add(ChatColor.GRAY + "Click for a quick tutorial");
         helpLore.add(ChatColor.GRAY + "on how the skill system works");
         helpMeta.setLore(helpLore);
         helpButton.setItemMeta(helpMeta);
-        gui.setItem(44, helpButton);
-        
-        // Fill remaining slots with glass panes
-        fillEmptySlots(gui);
-        
+        gui.setItem(53, helpButton);
+
+        // Fill remaining slots with blank items
+        GUIItems.fillBlank(gui);
+
         // Open inventory
         player.openInventory(gui);
     }
@@ -123,15 +120,10 @@ public class SkillsGUI {
      * Create an item representing a skill
      */
     private static ItemStack createSkillItem(Player player, PlayerProfile profile, Skill skill, SkillLevel level, Material icon) {
-        ItemStack item = new ItemStack(icon);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
-        // Add enchant glow for max level skills
-        if (level.getLevel() >= skill.getMaxLevel()) {
-            meta.addEnchant(org.bukkit.enchantments.Enchantment.AQUA_AFFINITY, 1, true);
-            meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
-        }
-        
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+
         // Set display name with level indicator
         meta.setDisplayName(ChatColor.GOLD + "✦ " + skill.getDisplayName() + " " + 
                 ChatColor.YELLOW + "[Lvl " + level.getLevel() + "]");
@@ -213,8 +205,9 @@ public class SkillsGUI {
      * Create info item with player stats
      */
     private static ItemStack createInfoItem(Player player, PlayerProfile profile) {
-        ItemStack item = new ItemStack(Material.NETHER_STAR);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.LIGHT_PURPLE + "✦ " + player.getName() + "'s Skills ✦");
         
         List<String> lore = new ArrayList<>();
@@ -285,55 +278,4 @@ public class SkillsGUI {
         return bar.toString();
     }
     
-    /**
-     * Create decorative border
-     */
-    private static void createBorder(Inventory gui) {
-        // Top border with alternating colors
-        ItemStack blue = createGlassPane(Material.BLUE_STAINED_GLASS_PANE);
-        ItemStack cyan = createGlassPane(Material.CYAN_STAINED_GLASS_PANE);
-        ItemStack corner = createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
-        
-        // Set corners
-        gui.setItem(0, corner);
-        gui.setItem(8, corner);
-        gui.setItem(36, corner);
-        gui.setItem(44, corner);
-        
-        // Top and bottom borders
-        for (int i = 1; i < 8; i++) {
-            gui.setItem(i, i % 2 == 0 ? blue : cyan);
-            gui.setItem(36 + i, i % 2 == 0 ? blue : cyan);
-        }
-        
-        // Side borders
-        for (int i = 1; i <= 3; i++) {
-            gui.setItem(i * 9, i % 2 == 0 ? blue : cyan);
-            gui.setItem(i * 9 + 8, i % 2 == 0 ? blue : cyan);
-        }
-    }
-    
-    /**
-     * Create a glass pane with empty name
-     */
-    private static ItemStack createGlassPane(Material material) {
-        ItemStack pane = new ItemStack(material);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(" ");
-        pane.setItemMeta(meta);
-        return pane;
-    }
-    
-    /**
-     * Fill empty slots with black glass panes
-     */
-    private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = createGlassPane(Material.BLACK_STAINED_GLASS_PANE);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
-    }
 }

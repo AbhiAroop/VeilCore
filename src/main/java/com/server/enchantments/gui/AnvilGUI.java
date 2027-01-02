@@ -6,6 +6,7 @@ import java.util.List;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -13,6 +14,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import com.server.enchantments.items.CustomAnvil;
 import com.server.enchantments.items.ElementalFragment;
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 
 /**
  * Custom Anvil GUI for combining items, tomes, and fragments.
@@ -43,7 +46,7 @@ public class AnvilGUI {
     
     public AnvilGUI(Player player) {
         this.player = player;
-        this.inventory = Bukkit.createInventory(null, GUI_SIZE, GUI_TITLE);
+        this.inventory = GUIItems.create(GUIType.ANVIL);
         this.input1 = null;
         this.input2 = null;
         this.previewOutput = null;
@@ -57,30 +60,14 @@ public class AnvilGUI {
      * Initializes the GUI with decorative elements.
      */
     private void initializeGUI() {
-        // Fill with black glass panes
-        ItemStack fillerPane = createFillerPane();
+        // Fill all slots with filler panes
+        ItemStack fillerPane = GUIItems.filler();
         for (int i = 0; i < GUI_SIZE; i++) {
             inventory.setItem(i, fillerPane);
         }
-        
-        // Fill borders with decorative glass
-        ItemStack borderPane = createBorderPane();
-        
-        // Top row
-        for (int i = 0; i < 9; i++) {
-            inventory.setItem(i, borderPane);
-        }
-        
-        // Bottom row borders
-        for (int i = 18; i < 27; i++) {
-            if (i != OUTPUT_SLOT) {
-                inventory.setItem(i, borderPane);
-            }
-        }
-        
-        // Side borders
-        inventory.setItem(9, borderPane);
-        inventory.setItem(17, borderPane);
+
+        // Apply purple-themed border
+        GUIItems.applyBorder(inventory, "purple");
         
         // Clear input slots
         inventory.setItem(INPUT_SLOT_1, null);
@@ -273,29 +260,23 @@ public class AnvilGUI {
      * Updates the info slot with validation state.
      */
     public void updateInfoSlot(boolean hasValidCombination, boolean hasUncertainty) {
-        Material glassMaterial;
         ChatColor color;
         String symbol;
-        
+
         if (hasUncertainty) {
-            // Orange/yellow warning for uncertain outcomes
-            glassMaterial = Material.ORANGE_STAINED_GLASS_PANE;
             color = ChatColor.GOLD;
             symbol = "⚠";
         } else if (hasValidCombination) {
-            // Green for valid, certain combinations
-            glassMaterial = Material.LIME_STAINED_GLASS_PANE;
             color = ChatColor.GREEN;
             symbol = "+";
         } else {
-            // Red for invalid
-            glassMaterial = Material.RED_STAINED_GLASS_PANE;
             color = ChatColor.RED;
             symbol = "✗";
         }
-        
-        ItemStack info = new ItemStack(glassMaterial);
+
+        ItemStack info = new ItemStack(Material.PAPER);
         ItemMeta meta = info.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         if (meta != null) {
             meta.setDisplayName(color + symbol);
             
@@ -325,26 +306,14 @@ public class AnvilGUI {
      * Creates a filler pane.
      */
     private ItemStack createFillerPane() {
-        ItemStack pane = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta meta = pane.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(" ");
-            pane.setItemMeta(meta);
-        }
-        return pane;
+        return GUIItems.filler();
     }
-    
+
     /**
      * Creates a border pane.
      */
     private ItemStack createBorderPane() {
-        ItemStack pane = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
-        ItemMeta meta = pane.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(" ");
-            pane.setItemMeta(meta);
-        }
-        return pane;
+        return GUIItems.borderPurple();
     }
     
     /**
@@ -358,12 +327,12 @@ public class AnvilGUI {
      * Creates output placeholder with validation state.
      */
     public ItemStack createOutputPlaceholder(boolean hasValidCombination) {
-        Material glassMaterial = hasValidCombination ? Material.LIME_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE;
         ChatColor color = hasValidCombination ? ChatColor.GREEN : ChatColor.RED;
         String text = hasValidCombination ? "⬛ Output" : "⬛ No valid combination";
-        
-        ItemStack placeholder = new ItemStack(glassMaterial);
+
+        ItemStack placeholder = new ItemStack(Material.PAPER);
         ItemMeta meta = placeholder.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         if (meta != null) {
             meta.setDisplayName(color + text);
             

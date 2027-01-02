@@ -8,6 +8,8 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.managers.IslandManager;
 
 /**
@@ -34,8 +36,7 @@ public class IslandInfoGUIListener implements Listener {
         }
         
         // Check if it's the Island Information GUI
-        String title = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(event.getView().title());
-        if (!title.contains("Island Information")) {
+        if (!GUIHolder.isType(event.getInventory(), GUIType.ISLAND_INFO)) {
             return;
         }
         
@@ -51,8 +52,8 @@ public class IslandInfoGUIListener implements Listener {
             return;
         }
         
-        // Handle back button
-        if (slot == 49 && clickedItem.getType() == Material.BARRIER) {
+        // Handle back button - back [45] or help [53]
+        if ((slot == 45 || slot == 53) && clickedItem.getType() == Material.PAPER) {
             player.closeInventory();
             IslandMenuGUI.open(player, islandManager);
         }

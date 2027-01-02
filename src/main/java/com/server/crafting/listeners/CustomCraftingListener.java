@@ -20,6 +20,8 @@ import com.server.crafting.gui.AutoCraftingGUI;
 import com.server.crafting.gui.CustomCraftingGUI;
 import com.server.crafting.manager.CustomCraftingManager;
 import com.server.debug.DebugManager.DebugSystem;
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
 
 /**
  * Listener for custom crafting table interactions
@@ -40,7 +42,7 @@ public class CustomCraftingListener implements Listener {
         Inventory inventory = event.getInventory();
         
         // Check if this is our custom crafting GUI
-        if (!CustomCraftingGUI.GUI_TITLE.equals(event.getView().getTitle())) {
+        if (!GUIHolder.isType(event.getInventory(), GUIType.CRAFTING)) {
             return;
         }
         
@@ -96,7 +98,8 @@ public class CustomCraftingListener implements Listener {
             event.setCancelled(true);
             
             ItemStack outputItem = inventory.getItem(slot);
-            if (outputItem == null || outputItem.getType() == Material.BARRIER) {
+            if (outputItem == null || outputItem.getType() == Material.AIR ||
+                (outputItem.hasItemMeta() && outputItem.getItemMeta().getDisplayName().contains("No Recipe"))) {
                 return; // No valid recipe result
             }
             
@@ -193,7 +196,7 @@ public class CustomCraftingListener implements Listener {
         Inventory inventory = event.getInventory();
         
         // Check if this is our custom crafting GUI
-        if (!CustomCraftingGUI.GUI_TITLE.equals(event.getView().getTitle())) {
+        if (!GUIHolder.isType(event.getInventory(), GUIType.CRAFTING)) {
             return;
         }
         
@@ -219,7 +222,7 @@ public class CustomCraftingListener implements Listener {
         Inventory inventory = event.getInventory();
         
         // Check if this is our custom crafting GUI
-        if (!CustomCraftingGUI.GUI_TITLE.equals(event.getView().getTitle())) {
+        if (!GUIHolder.isType(event.getInventory(), GUIType.CRAFTING)) {
             return;
         }
         

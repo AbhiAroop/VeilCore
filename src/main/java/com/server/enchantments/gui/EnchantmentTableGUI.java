@@ -6,9 +6,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -21,31 +21,35 @@ import com.server.enchantments.elements.ElementType;
 import com.server.enchantments.elements.HybridElement;
 import com.server.enchantments.items.ElementalFragment;
 import com.server.enchantments.items.EnchantmentTome;
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 
 /**
  * Custom GUI for the enchantment table interaction.
- * Provides a 54-slot (6 row) interface for enchanting items with fragments.
- * 
- * Organized Layout with Clear Separation:
- * Row 1 (0-8): Decorative border
- * Row 2 (9-17): Info slots at 10-16, borders at 9 and 17
- * Row 3 (18-26): Item slot (22 - CENTER), borders around
- * Row 4 (27-35): Fragment slots (29, 31, 33) with spacing, output indicator
- * Row 5 (36-44): Output slot (40), Enchant button (38), Cancel (42)
- * Row 6 (45-53): Decorative border
+ * Provides a 54-slot (6 row) font-based GUI for enchanting items with fragments.
+ *
+ * Layout:
+ * Fragments at [11], [4], [15]
+ * Item to enchant at [22]
+ * Output at [40]
+ * Element readouts left: [0], [9], [18], [27]
+ * Element readouts right: [8], [17], [26], [35]
+ * Cancel button: [45,46,47]
+ * Enchant button: [51,52,53]
  */
 public class EnchantmentTableGUI {
-    
-    private static final String GUI_TITLE = ChatColor.DARK_PURPLE + "⚔ " + ChatColor.LIGHT_PURPLE + "Enchantment Altar " + ChatColor.DARK_PURPLE + "⚔";
-    private static final int GUI_SIZE = 54; // 6 rows
-    
-    // Slot positions - CLEARLY SEPARATED for no confusion
-    public static final int ITEM_SLOT = 22; // Row 3, CENTER (visually distinct)
-    public static final int[] FRAGMENT_SLOTS = {29, 31, 33}; // Row 4, spaced out (left, center, right)
-    public static final int OUTPUT_SLOT = 40; // Row 5, center
-    public static final int ENCHANT_BUTTON_SLOT = 38; // Row 5, left of output
-    public static final int CANCEL_BUTTON_SLOT = 42; // Row 5, right of output
-    public static final int[] INFO_SLOTS = {10, 11, 12, 13, 14, 15, 16}; // Row 2, slots 1-7
+
+    // Slot positions
+    public static final int ITEM_SLOT = 22;
+    public static final int[] FRAGMENT_SLOTS = {11, 4, 15};
+    public static final int OUTPUT_SLOT = 40;
+    public static final int ENCHANT_BUTTON_SLOT = 51; // First slot of enchant button
+    public static final int[] ENCHANT_BUTTON_SLOTS = {51, 52, 53};
+    public static final int CANCEL_BUTTON_SLOT = 45; // First slot of cancel button
+    public static final int[] CANCEL_BUTTON_SLOTS = {45, 46, 47};
+    public static final int[] READOUT_LEFT = {0, 9, 18, 27};
+    public static final int[] READOUT_RIGHT = {8, 17, 26, 35};
+    public static final int[] INFO_SLOTS = {0, 9, 18, 27, 8, 17, 26, 35}; // All readout slots
     
     private final Player player;
     private final Inventory inventory;
@@ -54,91 +58,42 @@ public class EnchantmentTableGUI {
     
     public EnchantmentTableGUI(Player player) {
         this.player = player;
-        this.inventory = Bukkit.createInventory(null, GUI_SIZE, GUI_TITLE);
+        this.inventory = GUIItems.create(GUIType.ENCHANTMENT_ALTAR);
         this.placedFragments = new HashMap<>();
         this.itemToEnchant = null;
-        
+
         initializeGUI();
     }
     
     /**
-     * Initializes the GUI with decorative elements and buttons.
+     * Initializes the GUI with items and buttons.
      */
     private void initializeGUI() {
-        // Fill ALL slots with black glass panes first (filler for non-interactive slots)
-        ItemStack fillerPane = createFillerPane();
-        for (int i = 0; i < GUI_SIZE; i++) {
-            inventory.setItem(i, fillerPane);
-        }
-        
-        // Fill borders with decorative stained glass panes
-        ItemStack borderPane = createBorderPane();
-        
-        // Top and bottom rows
-        for (int i = 0; i < 9; i++) {
-            inventory.setItem(i, borderPane); // Row 1
-            inventory.setItem(45 + i, borderPane); // Row 6
-        }
-        
-        // Left and right columns
-        for (int row = 1; row < 5; row++) {
-            inventory.setItem(row * 9, borderPane); // Left edge
-            inventory.setItem(row * 9 + 8, borderPane); // Right edge
-        }
-        
-        // Add visual separators around item slot (row 3)
-        ItemStack itemSeparator = createSeparatorPane(ChatColor.GOLD + "Item Slot Below");
-        inventory.setItem(19, itemSeparator); // Left of item area
-        inventory.setItem(21, itemSeparator); // Above item
-        inventory.setItem(23, itemSeparator); // Above item  
-        inventory.setItem(25, itemSeparator); // Right of item area
-        
-        // Leave ITEM SLOT empty (visually distinct in center)
+        // Leave interactive slots empty
         inventory.setItem(ITEM_SLOT, null);
-        
-        // Add visual separators around fragment slots (row 4)
-        ItemStack fragmentSeparator = createSeparatorPane(ChatColor.AQUA + "Fragment Slots");
-        inventory.setItem(28, fragmentSeparator); // Left of fragments
-        inventory.setItem(30, fragmentSeparator); // Between fragments
-        inventory.setItem(32, fragmentSeparator); // Between fragments
-        inventory.setItem(34, fragmentSeparator); // Right of fragments
-        
-        // Leave FRAGMENT SLOTS empty
         for (int slot : FRAGMENT_SLOTS) {
             inventory.setItem(slot, null);
         }
-        
-        // Add labels for visual clarity
-        ItemStack itemLabel = new ItemStack(Material.DIAMOND_SWORD);
-        ItemMeta itemLabelMeta = itemLabel.getItemMeta();
-        itemLabelMeta.setDisplayName(ChatColor.YELLOW + "⬇ Place Item Here ⬇");
-        itemLabelMeta.setLore(Arrays.asList(
-            ChatColor.GRAY + "Place the weapon or armor",
-            ChatColor.GRAY + "you want to enchant"
-        ));
-        itemLabel.setItemMeta(itemLabelMeta);
-        inventory.setItem(13, itemLabel); // Center of info row, above item slot
-        
-        // Add down arrow pointing to output
-        ItemStack downArrow = new ItemStack(Material.ARROW);
-        ItemMeta downArrowMeta = downArrow.getItemMeta();
-        downArrowMeta.setDisplayName(ChatColor.YELLOW + "⬇ Result Below ⬇");
-        downArrowMeta.setLore(Arrays.asList(
-            ChatColor.GRAY + "Enchanted item will",
-            ChatColor.GRAY + "appear here"
-        ));
-        downArrow.setItemMeta(downArrowMeta);
-        inventory.setItem(37, downArrow); // Above output in row 5
-        
+
         // Output slot placeholder
-        inventory.setItem(OUTPUT_SLOT, createPlaceholder(Material.LIME_STAINED_GLASS_PANE,
-            ChatColor.GREEN + "⬛ Output",
-            ChatColor.GRAY + "Take enchanted item here"));
-        
+        ItemStack outputPlaceholder = new ItemStack(Material.PAPER);
+        ItemMeta outputPlaceholderMeta = outputPlaceholder.getItemMeta();
+        outputPlaceholderMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        outputPlaceholderMeta.setDisplayName(ChatColor.GREEN + "Output");
+        outputPlaceholderMeta.setLore(Arrays.asList(ChatColor.GRAY + "Take enchanted item here"));
+        outputPlaceholder.setItemMeta(outputPlaceholderMeta);
+        inventory.setItem(OUTPUT_SLOT, outputPlaceholder);
+
         // Buttons
         updateEnchantButton();
-        inventory.setItem(CANCEL_BUTTON_SLOT, createCancelButton());
+        ItemStack cancelBtn = createCancelButton();
+        for (int slot : CANCEL_BUTTON_SLOTS) {
+            inventory.setItem(slot, cancelBtn);
+        }
         updateInfoDisplay();
+
+        // Fill remaining empty slots with blank items
+        GUIItems.fillBlank(inventory);
     }
     
     /**
@@ -183,7 +138,13 @@ public class EnchantmentTableGUI {
      * Checks if a slot is a button or interactive element.
      */
     public boolean isButtonSlot(int slot) {
-        return slot == ENCHANT_BUTTON_SLOT || slot == CANCEL_BUTTON_SLOT;
+        for (int s : ENCHANT_BUTTON_SLOTS) {
+            if (s == slot) return true;
+        }
+        for (int s : CANCEL_BUTTON_SLOTS) {
+            if (s == slot) return true;
+        }
+        return false;
     }
     
     /**
@@ -360,16 +321,18 @@ public class EnchantmentTableGUI {
     public boolean isReadyToEnchant() {
         int fragmentCount = placedFragments.size();
         ItemStack outputItem = inventory.getItem(OUTPUT_SLOT);
-        
-        // Check if output slot is empty or contains placeholder
-        boolean outputSlotEmpty = outputItem == null 
-            || outputItem.getType() == Material.AIR 
-            || outputItem.getType() == Material.LIME_STAINED_GLASS_PANE;
-        
+
+        // Check if output slot is empty or contains a blank/placeholder
+        boolean outputSlotEmpty = outputItem == null
+            || outputItem.getType() == Material.AIR
+            || GUIItems.isBlank(outputItem)
+            || (outputItem.getType() == Material.PAPER && outputItem.hasItemMeta() &&
+                NamespacedKey.fromString("veilcore:blank").equals(outputItem.getItemMeta().getItemModel()));
+
         // Must have item, correct fragment count, item must be enchantable, AND output slot must be empty
-        return itemToEnchant != null 
-            && fragmentCount >= 1 
-            && fragmentCount <= 3 
+        return itemToEnchant != null
+            && fragmentCount >= 1
+            && fragmentCount <= 3
             && canEnchant(itemToEnchant)
             && outputSlotEmpty;
     }
@@ -379,29 +342,31 @@ public class EnchantmentTableGUI {
      */
     private void updateEnchantButton() {
         ItemStack button;
-        
+
         if (isReadyToEnchant()) {
-            button = new ItemStack(Material.LIME_STAINED_GLASS_PANE);
+            button = new ItemStack(Material.PAPER);
             ItemMeta meta = button.getItemMeta();
-            meta.setDisplayName(ChatColor.GREEN + "✔ Enchant Item");
-            
+            meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+            meta.setDisplayName(ChatColor.GREEN + "Enchant Item");
+
             List<String> lore = new ArrayList<>();
             lore.add(ChatColor.GRAY + "Click to enchant your item");
             lore.add(ChatColor.GRAY + "with the selected fragments");
             lore.add("");
-            
+
             // Calculate estimated XP cost
             int fragmentCount = placedFragments.size();
             int baseCost = 10 * fragmentCount;
             lore.add(ChatColor.GOLD + "Estimated Cost: " + ChatColor.YELLOW + baseCost + " XP Levels");
-            
+
             meta.setLore(lore);
             button.setItemMeta(meta);
         } else {
-            button = new ItemStack(Material.RED_STAINED_GLASS_PANE);
+            button = new ItemStack(Material.PAPER);
             ItemMeta meta = button.getItemMeta();
-            meta.setDisplayName(ChatColor.RED + "✖ Cannot Enchant");
-            
+            meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+            meta.setDisplayName(ChatColor.RED + "Cannot Enchant");
+
             List<String> lore = new ArrayList<>();
             if (itemToEnchant == null) {
                 lore.add(ChatColor.GRAY + "Place an item to enchant");
@@ -412,29 +377,34 @@ public class EnchantmentTableGUI {
             if (placedFragments.size() > 3) {
                 lore.add(ChatColor.GRAY + "Maximum 3 fragments allowed");
             }
-            
+
             // Check if output slot is blocked
             ItemStack outputItem = inventory.getItem(OUTPUT_SLOT);
-            boolean outputBlocked = outputItem != null 
-                && outputItem.getType() != Material.AIR 
-                && outputItem.getType() != Material.LIME_STAINED_GLASS_PANE;
+            boolean outputBlocked = outputItem != null
+                && outputItem.getType() != Material.AIR
+                && !GUIItems.isBlank(outputItem)
+                && !(outputItem.getType() == Material.PAPER && outputItem.hasItemMeta() &&
+                     NamespacedKey.fromString("veilcore:blank").equals(outputItem.getItemMeta().getItemModel()));
             if (outputBlocked) {
                 lore.add(ChatColor.RED + "Remove item from output slot!");
             }
-            
+
             meta.setLore(lore);
             button.setItemMeta(meta);
         }
-        
-        inventory.setItem(ENCHANT_BUTTON_SLOT, button);
+
+        for (int slot : ENCHANT_BUTTON_SLOTS) {
+            inventory.setItem(slot, button);
+        }
     }
     
     /**
      * Creates the cancel button.
      */
     private ItemStack createCancelButton() {
-        ItemStack button = new ItemStack(Material.BARRIER);
+        ItemStack button = new ItemStack(Material.PAPER);
         ItemMeta meta = button.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.setDisplayName(ChatColor.RED + "Cancel");
         
         List<String> lore = new ArrayList<>();
@@ -452,15 +422,16 @@ public class EnchantmentTableGUI {
     private void updateInfoDisplay() {
         // Clear all info slots first
         for (int slot : INFO_SLOTS) {
-            inventory.setItem(slot, createFillerPane());
+            inventory.setItem(slot, GUIItems.filler());
         }
         
         if (placedFragments.isEmpty()) {
             // Show helpful info items when no fragments placed
             
             // Slot 0: How to use
-            ItemStack howTo = new ItemStack(Material.ENCHANTED_BOOK);
+            ItemStack howTo = new ItemStack(Material.PAPER);
             ItemMeta howToMeta = howTo.getItemMeta();
+            howToMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
             howToMeta.setDisplayName(ChatColor.GOLD + "⚔ How to Enchant");
             List<String> howToLore = new ArrayList<>();
             howToLore.add(ChatColor.GRAY + "1. Place an item in the slot");
@@ -471,8 +442,9 @@ public class EnchantmentTableGUI {
             inventory.setItem(INFO_SLOTS[0], howTo);
             
             // Slot 1: Fragment info
-            ItemStack fragmentInfo = new ItemStack(Material.PRISMARINE_SHARD);
+            ItemStack fragmentInfo = new ItemStack(Material.PAPER);
             ItemMeta fragmentMeta = fragmentInfo.getItemMeta();
+            fragmentMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
             fragmentMeta.setDisplayName(ChatColor.AQUA + "✦ Fragments");
             List<String> fragmentLore = new ArrayList<>();
             fragmentLore.add(ChatColor.GRAY + "Required: " + ChatColor.WHITE + "1-3 fragments");
@@ -483,8 +455,9 @@ public class EnchantmentTableGUI {
             inventory.setItem(INFO_SLOTS[1], fragmentInfo);
             
             // Slot 2: Element types
-            ItemStack elementInfo = new ItemStack(Material.BLAZE_POWDER);
+            ItemStack elementInfo = new ItemStack(Material.PAPER);
             ItemMeta elementMeta = elementInfo.getItemMeta();
+            elementMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
             elementMeta.setDisplayName(ChatColor.RED + "🔥 Elements");
             List<String> elementLore = new ArrayList<>();
             elementLore.add(ChatColor.RED + "Fire" + ChatColor.GRAY + " | " + ChatColor.BLUE + "Water");
@@ -495,8 +468,9 @@ public class EnchantmentTableGUI {
             inventory.setItem(INFO_SLOTS[2], elementInfo);
             
             // Slot 3: Hybrid enchantments
-            ItemStack hybridInfo = new ItemStack(Material.NETHER_STAR);
+            ItemStack hybridInfo = new ItemStack(Material.PAPER);
             ItemMeta hybridMeta = hybridInfo.getItemMeta();
+            hybridMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
             hybridMeta.setDisplayName(ChatColor.LIGHT_PURPLE + "⚡ Hybrid Power");
             List<String> hybridLore = new ArrayList<>();
             hybridLore.add(ChatColor.GRAY + "Mix 2+ element types for");
@@ -507,8 +481,9 @@ public class EnchantmentTableGUI {
             inventory.setItem(INFO_SLOTS[3], hybridInfo);
             
             // Slot 4: Quality tiers
-            ItemStack qualityInfo = new ItemStack(Material.DIAMOND);
+            ItemStack qualityInfo = new ItemStack(Material.PAPER);
             ItemMeta qualityMeta = qualityInfo.getItemMeta();
+            qualityMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
             qualityMeta.setDisplayName(ChatColor.AQUA + "⭐ Quality Tiers");
             List<String> qualityLore = new ArrayList<>();
             qualityLore.add(ChatColor.GRAY + "Poor → Common → Uncommon");
@@ -519,8 +494,9 @@ public class EnchantmentTableGUI {
             inventory.setItem(INFO_SLOTS[4], qualityInfo);
             
             // Slot 5: XP Cost
-            ItemStack xpInfo = new ItemStack(Material.EXPERIENCE_BOTTLE);
+            ItemStack xpInfo = new ItemStack(Material.PAPER);
             ItemMeta xpMeta = xpInfo.getItemMeta();
+            xpMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
             xpMeta.setDisplayName(ChatColor.GREEN + "⚡ XP Cost");
             List<String> xpLore = new ArrayList<>();
             xpLore.add(ChatColor.GRAY + "Enchanting requires XP levels");
@@ -531,8 +507,9 @@ public class EnchantmentTableGUI {
             inventory.setItem(INFO_SLOTS[5], xpInfo);
             
             // Slot 6: Shift-click tip
-            ItemStack shiftInfo = new ItemStack(Material.ARROW);
+            ItemStack shiftInfo = new ItemStack(Material.PAPER);
             ItemMeta shiftMeta = shiftInfo.getItemMeta();
+            shiftMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
             shiftMeta.setDisplayName(ChatColor.YELLOW + "💡 Quick Tip");
             List<String> shiftLore = new ArrayList<>();
             shiftLore.add(ChatColor.GRAY + "Shift-click items and fragments");
@@ -562,6 +539,7 @@ public class EnchantmentTableGUI {
                 
                 ItemStack elementInfo = new ItemStack(Material.PAPER);
                 ItemMeta meta = elementInfo.getItemMeta();
+                meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
                 meta.setDisplayName(element.getColor() + element.getIcon() + " " + element.getDisplayName());
                 List<String> lore = new ArrayList<>();
                 lore.add(ChatColor.GRAY + "Count: " + ChatColor.WHITE + count);
@@ -574,8 +552,9 @@ public class EnchantmentTableGUI {
             
             // Check for potential hybrid
             if (elementCounts.size() >= 2) {
-                ItemStack hybridInfo = new ItemStack(Material.NETHER_STAR);
+                ItemStack hybridInfo = new ItemStack(Material.PAPER);
                 ItemMeta meta = hybridInfo.getItemMeta();
+                meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
                 meta.setDisplayName(ChatColor.LIGHT_PURPLE + "⚡ Hybrid Possible!");
                 List<String> lore = new ArrayList<>();
                 lore.add(ChatColor.GRAY + "Multiple elements detected");
@@ -589,8 +568,9 @@ public class EnchantmentTableGUI {
             if (itemToEnchant != null && slotIndex < INFO_SLOTS.length) {
                 List<String> potentialConflicts = checkPotentialConflicts();
                 if (!potentialConflicts.isEmpty()) {
-                    ItemStack warningItem = new ItemStack(Material.BARRIER);
+                    ItemStack warningItem = new ItemStack(Material.PAPER);
                     ItemMeta warningMeta = warningItem.getItemMeta();
+                    warningMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
                     warningMeta.setDisplayName(ChatColor.RED + "⚠ WARNING: Conflicts Detected!");
                     List<String> warningLore = new ArrayList<>();
                     warningLore.add(ChatColor.GRAY + "Enchanting may remove:");
@@ -698,53 +678,6 @@ public class EnchantmentTableGUI {
     }
     
     /**
-     * Creates a border pane item.
-     */
-    private ItemStack createBorderPane() {
-        ItemStack pane = new ItemStack(Material.PURPLE_STAINED_GLASS_PANE);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(" ");
-        pane.setItemMeta(meta);
-        return pane;
-    }
-    
-    /**
-     * Creates a filler pane item for non-interactive slots.
-     */
-    private ItemStack createFillerPane() {
-        ItemStack pane = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(" ");
-        pane.setItemMeta(meta);
-        return pane;
-    }
-    
-    /**
-     * Creates a separator pane with tooltip.
-     */
-    private ItemStack createSeparatorPane(String tooltip) {
-        ItemStack pane = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(tooltip);
-        pane.setItemMeta(meta);
-        return pane;
-    }
-    
-    /**
-     * Creates a placeholder item.
-     */
-    private ItemStack createPlaceholder(Material material, String name, String... loreLines) {
-        ItemStack item = new ItemStack(material);
-        ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(name);
-        if (loreLines.length > 0) {
-            meta.setLore(Arrays.asList(loreLines));
-        }
-        item.setItemMeta(meta);
-        return item;
-    }
-    
-    /**
      * Sets the enchanted item in the output slot.
      */
     public void setEnchantedOutput(ItemStack enchantedItem) {
@@ -780,11 +713,15 @@ public class EnchantmentTableGUI {
      * Clears all items and returns them to the player.
      */
     public void returnItems() {
-        // Return output item if present
+        // Return output item if present (skip placeholders/blank GUI items)
         ItemStack output = inventory.getItem(OUTPUT_SLOT);
-        if (output != null && output.getType() != Material.AIR && 
-            output.getType() != Material.LIME_STAINED_GLASS_PANE) {
-            player.getInventory().addItem(output);
+        if (output != null && output.getType() != Material.AIR) {
+            boolean isGuiItem = GUIItems.isBlank(output) ||
+                (output.getType() == Material.PAPER && output.hasItemMeta() &&
+                 NamespacedKey.fromString("veilcore:blank").equals(output.getItemMeta().getItemModel()));
+            if (!isGuiItem) {
+                player.getInventory().addItem(output);
+            }
         }
         
         // Return item to enchant

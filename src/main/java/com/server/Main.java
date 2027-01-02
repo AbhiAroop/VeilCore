@@ -125,8 +125,8 @@ public class Main extends JavaPlugin {
             return;
         }
 
-        // Merge crop resource pack assets into VeilCoreModels' generated pack
-        new com.server.resourcepack.ResourcePackMerger(this).mergeAndRepack();
+        // Add VeilCore's item models, sidebar and crops before players receive the pack.
+        new com.server.resourcepack.ResourcePackMerger(this).start();
 
         // Schedule a delayed check for VeilCoreModels API initialization
         getServer().getScheduler().runTaskLater(this, () -> {
@@ -335,6 +335,7 @@ public class Main extends JavaPlugin {
         this.getServer().getPluginManager().registerEvents(mobDisplayManager, this);
         this.getServer().getPluginManager().registerEvents(damageIndicatorManager, this);
         this.getServer().getPluginManager().registerEvents(new ItemListener(), this);
+        this.getServer().getPluginManager().registerEvents(new com.server.items.WeaponAnimations(this), this);
         this.getServer().getPluginManager().registerEvents(new AbilityListener(), this);
         this.getServer().getPluginManager().registerEvents(rangedCombatManager, this);
         this.getServer().getPluginManager().registerEvents(new HealthRegenerationListener(this), this);

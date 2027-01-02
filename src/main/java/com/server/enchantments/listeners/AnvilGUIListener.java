@@ -328,10 +328,10 @@ public class AnvilGUIListener implements Listener {
                 return;
             }
             
-            // Check if placeholder (can be red or green glass pane)
-            if (current == null || current.getType() == Material.AIR || 
-                current.getType() == Material.LIME_STAINED_GLASS_PANE ||
-                current.getType() == Material.RED_STAINED_GLASS_PANE) {
+            // Check if placeholder or blank GUI item
+            if (current == null || current.getType() == Material.AIR ||
+                (current.hasItemMeta() && current.getItemMeta().hasDisplayName() &&
+                 current.getItemMeta().getDisplayName().contains("⬛"))) {
                 return; // Can't take placeholder
             }
             

@@ -22,6 +22,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import com.server.Main;
 import com.server.crafting.manager.CustomCraftingManager;
 import com.server.debug.DebugManager.DebugSystem;
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 
 /**
  * Auto-crafting GUI that shows all possible craftable items from player's inventory
@@ -99,7 +101,7 @@ public class AutoCraftingGUI {
         }
         
         // Create 6 row inventory (54 slots)
-        Inventory gui = Bukkit.createInventory(null, 54, GUI_TITLE);
+        Inventory gui = GUIItems.create(GUIType.AUTO_CRAFTING);
         
         // Create the layout
         createAutoCraftingLayout(gui, player, craftableItems, false);
@@ -248,35 +250,14 @@ public class AutoCraftingGUI {
      * Create decorative border around the GUI
      */
     private static void fillAutoCraftingBorder(Inventory gui) {
-        // Create different glass pane types for visual appeal
-        ItemStack purpleBorder = createGlassPane(Material.PURPLE_STAINED_GLASS_PANE, " ");
-        ItemStack magentaBorder = createGlassPane(Material.MAGENTA_STAINED_GLASS_PANE, " ");
-        ItemStack pinkBorder = createGlassPane(Material.PINK_STAINED_GLASS_PANE, " ");
-        ItemStack blackFiller = createGlassPane(Material.BLACK_STAINED_GLASS_PANE, " ");
-        
-        // Fill all slots with black glass initially
+        // Fill all slots with filler panes
+        ItemStack filler = GUIItems.filler();
         for (int i = 0; i < gui.getSize(); i++) {
-            gui.setItem(i, blackFiller);
+            gui.setItem(i, filler);
         }
-        
-        // Create decorative border pattern
-        // Top and bottom rows
-        for (int i = 0; i < 9; i++) {
-            gui.setItem(i, i % 2 == 0 ? purpleBorder : magentaBorder);
-            gui.setItem(45 + i, i % 2 == 0 ? magentaBorder : purpleBorder);
-        }
-        
-        // Side borders
-        for (int i = 1; i < 5; i++) {
-            gui.setItem(i * 9, pinkBorder);
-            gui.setItem(i * 9 + 8, pinkBorder);
-        }
-        
-        // Corners with special color
-        gui.setItem(0, pinkBorder);
-        gui.setItem(8, pinkBorder);
-        gui.setItem(45, pinkBorder);
-        gui.setItem(53, pinkBorder);
+
+        // Apply gold-themed border
+        GUIItems.applyBorder(gui, "gold");
     }
     
     /**
@@ -1526,7 +1507,7 @@ public class AutoCraftingGUI {
      * Utility methods
      */
     private static ItemStack createGlassPane(Material material, String name) {
-        ItemStack pane = new ItemStack(material);
+        ItemStack pane = GUIItems.filler();
         ItemMeta meta = pane.getItemMeta();
         meta.setDisplayName(name);
         pane.setItemMeta(meta);

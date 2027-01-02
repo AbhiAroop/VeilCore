@@ -15,6 +15,8 @@ import com.server.crafting.gui.AutoCraftingGUI;
 import com.server.crafting.gui.AutoCraftingGUI.CraftableItem;
 import com.server.crafting.gui.CustomCraftingGUI;
 import com.server.debug.DebugManager.DebugSystem;
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
 
 /**
  * Listener for auto-crafting GUI interactions
@@ -35,23 +37,21 @@ public class AutoCraftingListener implements Listener {
         Inventory inventory = event.getInventory();
         
         // Check if this is our auto-crafting GUI
-        String title = event.getView().getTitle();
-        if (!AutoCraftingGUI.GUI_TITLE.equals(title) && 
-            !AutoCraftingGUI.OVERFLOW_GUI_TITLE.equals(title)) {
+        boolean isMain = GUIHolder.isType(inventory, GUIType.AUTO_CRAFTING);
+        boolean isOverflow = AutoCraftingGUI.OVERFLOW_GUI_TITLE.equals(event.getView().getTitle());
+        if (!isMain && !isOverflow) {
             return;
         }
-        
+
         int slot = event.getRawSlot();
-        
+
         // Handle clicks outside the GUI (in player inventory)
         if (slot >= inventory.getSize()) {
             return; // Allow normal interaction with player inventory
         }
-        
+
         // Cancel all clicks in the GUI
         event.setCancelled(true);
-        
-        boolean isOverflow = AutoCraftingGUI.OVERFLOW_GUI_TITLE.equals(title);
         
         if (plugin.isDebugEnabled(DebugSystem.GUI)) {
             plugin.debugLog(DebugSystem.GUI, 
@@ -198,11 +198,9 @@ public class AutoCraftingListener implements Listener {
         if (!(event.getPlayer() instanceof Player)) return;
         
         Player player = (Player) event.getPlayer();
-        String title = event.getView().getTitle();
-        
         // Check if this is our auto-crafting GUI
-        if (AutoCraftingGUI.GUI_TITLE.equals(title) || 
-            AutoCraftingGUI.OVERFLOW_GUI_TITLE.equals(title)) {
+        if (GUIHolder.isType(event.getInventory(), GUIType.AUTO_CRAFTING) ||
+            AutoCraftingGUI.OVERFLOW_GUI_TITLE.equals(event.getView().getTitle())) {
             
             // Clean up GUI references but keep craftable items data for potential reopening
             AutoCraftingGUI.removeActiveAutoCraftingGUI(player);

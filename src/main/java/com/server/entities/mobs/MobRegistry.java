@@ -51,6 +51,7 @@ public class MobRegistry {
         mobTypes.put("cindercolossus", cinderColossus);
         plugin.getServer().getPluginManager().registerEvents(cinderColossus, plugin);
         ModeledMobRoster.register(plugin, entityManager, mobTypes::put);
+        CaeloraMob.register(plugin, entityManager, mobTypes::put);
         // mobTypes.put("ghost", new Ghost(plugin, entityManager));
         // mobTypes.put("lich", new Lich(plugin, entityManager));
         
@@ -85,8 +86,15 @@ public class MobRegistry {
         CustomMob mob = mobTypes.get(id);
         if (mob != null) return mob;
         String compactId = id.replace("_", "");
+        boolean caelora = compactId.startsWith("caelora");
+        String shortId = caelora ? compactId.substring("caelora".length()) : compactId;
+        if (shortId.equals("thewaiting")) return mobTypes.get("waiting");
+        if (shortId.equals("thecoatrack")) return mobTypes.get("coat_rack");
+        if (shortId.equals("bailiffoforison")) return mobTypes.get("bailiff");
+        if (shortId.equals("beachcrab")) return mobTypes.get("wreckgrin");
         return mobTypes.entrySet().stream()
-                .filter(entry -> entry.getKey().replace("_", "").equals(compactId))
+                .filter(entry -> !caelora || entry.getValue() instanceof CaeloraMob)
+                .filter(entry -> entry.getKey().replace("_", "").equals(shortId))
                 .map(Map.Entry::getValue)
                 .findFirst().orElse(null);
     }

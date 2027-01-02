@@ -21,6 +21,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.metadata.FixedMetadataValue;
@@ -41,6 +44,10 @@ import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 public class CustomEntityManager implements Listener {
 
     public enum AnimState { IDLE, WALK, ATTACK, HURT, DEATH }
+    public interface InteractiveBehavior {
+        void interact(Player player);
+        void hurt();
+    }
 
     private final Main plugin;
     private final Map<UUID, ActiveModel> entityModels = new HashMap<>();
@@ -50,6 +57,7 @@ public class CustomEntityManager implements Listener {
     private final Map<UUID, List<LivingEntity>> summons = new HashMap<>();
     private final Map<UUID, Map<ItemDisplay, Color>> untintedColors = new HashMap<>();
     private final Map<UUID, BukkitTask> customBehaviorTasks = new HashMap<>();
+    private final Map<UUID, InteractiveBehavior> interactions = new HashMap<>();
     private final Map<UUID, AnimState> animStates = new HashMap<>();
     private final Map<UUID, Location> lastPositions = new HashMap<>();
     private final Map<UUID, Map<AnimState, String>> animNameOverrides = new HashMap<>();
@@ -204,6 +212,25 @@ public class CustomEntityManager implements Listener {
         if (previous != null) previous.cancel();
     }
 
+    public void registerInteraction(LivingEntity mob, InteractiveBehavior action) {
+        interactions.put(mob.getUniqueId(), action);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMobInteractAt(PlayerInteractAtEntityEvent event) {
+        onMobInteract(event);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMobInteract(PlayerInteractEntityEvent event) {
+        Entity target = event.getRightClicked();
+        LivingEntity carrier = hitboxCarriers.get(target.getUniqueId());
+        InteractiveBehavior action = interactions.get((carrier != null ? carrier : target).getUniqueId());
+        if (action == null) return;
+        event.setCancelled(true);
+        if (event.getHand() == EquipmentSlot.HAND) action.interact(event.getPlayer());
+    }
+
     public void trackSummon(LivingEntity owner, LivingEntity summon) {
         UUID id = owner.getUniqueId();
         summons.computeIfAbsent(id, ignored -> new ArrayList<>()).add(summon);
@@ -218,6 +245,7 @@ public class CustomEntityManager implements Listener {
     }
 
     private void stopBehavior(UUID id) {
+        interactions.remove(id);
         BukkitTask task = customBehaviorTasks.remove(id);
         if (task != null) task.cancel();
         List<LivingEntity> activeSummons = summons.remove(id);
@@ -437,7 +465,10 @@ public class CustomEntityManager implements Listener {
         if (current == AnimState.DEATH) return;
 
         // A hit still flashes red during an attack, but must not replace its pose.
-        if (current != AnimState.ATTACK && animationTicks(entity, resolveAnimName(entity, AnimState.HURT)) > 0) {
+        InteractiveBehavior behavior = interactions.get(entity.getUniqueId());
+        if (behavior != null) {
+            behavior.hurt();
+        } else if (current != AnimState.ATTACK && animationTicks(entity, resolveAnimName(entity, AnimState.HURT)) > 0) {
             setAnimState(entity, AnimState.HURT);
         }
         applyHurtTint(entity);

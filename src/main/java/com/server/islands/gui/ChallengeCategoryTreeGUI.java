@@ -9,11 +9,14 @@ import java.util.UUID;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.data.ChallengeCategoryTree;
 import com.server.islands.data.IslandChallenge;
 import com.server.islands.data.TreeGridPosition;
@@ -46,6 +49,7 @@ public class ChallengeCategoryTreeGUI {
     
     // Map to track current view positions for players
     private static final Map<Player, TreeGridPosition> playerViewPositions = new HashMap<>();
+    private static final Map<Player, IslandChallenge.ChallengeCategory> playerCategories = new HashMap<>();
     
     /**
      * Open the challenge tree GUI for a category
@@ -83,10 +87,11 @@ public class ChallengeCategoryTreeGUI {
                 Bukkit.getScheduler().runTask(challengeManager.getPlugin(), () -> {
                     // Create inventory
                     String title = GUI_TITLE_PREFIX + category.getIcon() + " " + category.getDisplayName();
-                    Inventory gui = Bukkit.createInventory(null, 54, title);
+                    Inventory gui = GUIItems.create(GUIType.CHALLENGE_ROUTE);
                     
-                    // Store current view position
+                    // Store current view position and category
                     playerViewPositions.put(player, new TreeGridPosition(centerX, centerY));
+                    playerCategories.put(player, category);
                     
                     // Add colorful borders around the GUI FIRST
                     addBorders(gui);
@@ -170,27 +175,24 @@ public class ChallengeCategoryTreeGUI {
      */
     private static ItemStack createChallengeItem(IslandChallenge challenge, boolean completed, boolean available,
                                                  int currentProgress, ChallengeCategoryTree tree, Set<String> completedChallenges) {
-        // Determine material and color based on state
-        Material material;
+        // Determine color based on state
         NamedTextColor nameColor;
         String statePrefix;
-        
+
         if (completed) {
-            material = Material.LIME_STAINED_GLASS;
             nameColor = NamedTextColor.GREEN;
             statePrefix = "§a§l✔ ";
         } else if (available) {
-            material = Material.YELLOW_STAINED_GLASS;
             nameColor = NamedTextColor.YELLOW;
             statePrefix = "§e§l➤ ";
         } else {
-            material = Material.GRAY_STAINED_GLASS;
             nameColor = NamedTextColor.GRAY;
             statePrefix = "§7§l🔒 ";
         }
-        
-        ItemStack item = new ItemStack(material);
+
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         // Set display name with state prefix
         meta.displayName(Component.text(statePrefix + challenge.getName(), nameColor, TextDecoration.BOLD)
@@ -398,9 +400,10 @@ public class ChallengeCategoryTreeGUI {
      * Add navigation buttons (only up/down for vertical progression)
      */
     private static void addNavigationButtons(Inventory gui, IslandChallenge.ChallengeCategory category) {
-        // Up button (slot 26) - scroll down to see higher challenges (middle-right)
-        ItemStack upButton = new ItemStack(Material.LIME_STAINED_GLASS_PANE);
+        // Up button - region: pan_up [17]
+        ItemStack upButton = new ItemStack(Material.PAPER);
         ItemMeta upMeta = upButton.getItemMeta();
+        upMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         upMeta.displayName(Component.text("▲ View Higher Tiers", NamedTextColor.GREEN, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
         List<Component> upLore = new ArrayList<>();
@@ -408,11 +411,12 @@ public class ChallengeCategoryTreeGUI {
             .decoration(TextDecoration.ITALIC, false));
         upMeta.lore(upLore);
         upButton.setItemMeta(upMeta);
-        gui.setItem(26, upButton);
-        
-        // Down button (slot 35) - scroll up to see lower challenges (right side, row 3)
-        ItemStack downButton = new ItemStack(Material.LIME_STAINED_GLASS_PANE);
+        gui.setItem(17, upButton);
+
+        // Down button - region: pan_down [35]
+        ItemStack downButton = new ItemStack(Material.PAPER);
         ItemMeta downMeta = downButton.getItemMeta();
+        downMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         downMeta.displayName(Component.text("▼ View Lower Tiers", NamedTextColor.GREEN, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
         List<Component> downLore = new ArrayList<>();
@@ -421,10 +425,11 @@ public class ChallengeCategoryTreeGUI {
         downMeta.lore(downLore);
         downButton.setItemMeta(downMeta);
         gui.setItem(35, downButton);
-        
-        // Category info (slot 4) - centered at top
-        ItemStack infoButton = new ItemStack(Material.BOOK);
+
+        // Category info - region: category [49]
+        ItemStack infoButton = new ItemStack(Material.PAPER);
         ItemMeta infoMeta = infoButton.getItemMeta();
+        infoMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         infoMeta.displayName(Component.text("§6§l" + category.getIcon() + " " + category.getDisplayName(), NamedTextColor.GOLD, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
         List<Component> infoLore = new ArrayList<>();
@@ -435,11 +440,12 @@ public class ChallengeCategoryTreeGUI {
             .decoration(TextDecoration.ITALIC, false));
         infoMeta.lore(infoLore);
         infoButton.setItemMeta(infoMeta);
-        gui.setItem(4, infoButton);
+        gui.setItem(49, infoButton);
         
-        // Back button (slot 45) - bottom left area
-        ItemStack backButton = new ItemStack(Material.ARROW);
+        // Back button - region: back [45]
+        ItemStack backButton = new ItemStack(Material.PAPER);
         ItemMeta backMeta = backButton.getItemMeta();
+        backMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         backMeta.displayName(Component.text("§f§lBack", NamedTextColor.WHITE, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
         List<Component> backLore = new ArrayList<>();
@@ -448,54 +454,35 @@ public class ChallengeCategoryTreeGUI {
         backMeta.lore(backLore);
         backButton.setItemMeta(backMeta);
         gui.setItem(45, backButton);
+
+        // Help - region: help [53]
+        ItemStack helpButton = new ItemStack(Material.PAPER);
+        ItemMeta helpMeta = helpButton.getItemMeta();
+        helpMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+        helpMeta.displayName(Component.text("§e§lHelp", NamedTextColor.YELLOW, TextDecoration.BOLD)
+            .decoration(TextDecoration.ITALIC, false));
+        List<Component> helpLore = new ArrayList<>();
+        helpLore.add(Component.text("Progress from bottom to top!", NamedTextColor.GRAY)
+            .decoration(TextDecoration.ITALIC, false));
+        helpLore.add(Component.text("Use arrows to scroll.", NamedTextColor.GRAY)
+            .decoration(TextDecoration.ITALIC, false));
+        helpMeta.lore(helpLore);
+        helpButton.setItemMeta(helpMeta);
+        gui.setItem(53, helpButton);
     }
     
     /**
      * Add cyan border decoration around the GUI
      */
     private static void addBorders(Inventory gui) {
-        ItemStack border = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
-        ItemMeta meta = border.getItemMeta();
-        meta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        border.setItemMeta(meta);
-        
-        // Top and bottom rows (0-8, 45-53)
-        for (int i = 0; i < 9; i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, border.clone());
-            }
-            if (gui.getItem(45 + i) == null) {
-                gui.setItem(45 + i, border.clone());
-            }
-        }
-        
-        // Left and right columns (slots 9, 18, 27, 36 and 17, 26, 35, 44)
-        for (int row = 1; row < 5; row++) {
-            int leftSlot = row * 9;
-            int rightSlot = row * 9 + 8;
-            if (gui.getItem(leftSlot) == null) {
-                gui.setItem(leftSlot, border.clone());
-            }
-            if (gui.getItem(rightSlot) == null) {
-                gui.setItem(rightSlot, border.clone());
-            }
-        }
+        GUIItems.applyBorder(gui, "cyan");
     }
     
     /**
      * Fill empty slots with decoration
      */
     private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta meta = filler.getItemMeta();
-        meta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        filler.setItemMeta(meta);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        GUIItems.fillEmpty(gui);
     }
     
     /**
@@ -506,9 +493,17 @@ public class ChallengeCategoryTreeGUI {
     }
     
     /**
+     * Get the current category for a player
+     */
+    public static IslandChallenge.ChallengeCategory getPlayerCategory(Player player) {
+        return playerCategories.get(player);
+    }
+
+    /**
      * Clear the view position for a player
      */
     public static void clearPlayerViewPosition(Player player) {
         playerViewPositions.remove(player);
+        playerCategories.remove(player);
     }
 }

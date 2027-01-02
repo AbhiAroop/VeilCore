@@ -13,9 +13,13 @@ import org.bukkit.inventory.ItemStack;
 
 import com.server.Main;
 import com.server.debug.DebugManager.DebugSystem;
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
+import com.server.gui.GUIItems;
 import com.server.profiles.gui.ProfileGUI;
 import com.server.profiles.skills.core.Skill;
 import com.server.profiles.skills.core.SkillRegistry;
+import com.server.profiles.skills.core.SkillType;
 
 /**
  * Listener for skill GUI interactions
@@ -33,60 +37,56 @@ public class SkillGUIListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player)) return;
         
         Player player = (Player) event.getWhoClicked();
-        String title = event.getView().getTitle();
-        
+        GUIType type = GUIHolder.getType(event.getInventory());
+
+        if (type == null) return;
+
         // Debug output
         if (Main.getInstance().isDebugEnabled(DebugSystem.GUI)) {
             ItemStack clickedItem = event.getCurrentItem();
-            Main.getInstance().debugLog(DebugSystem.GUI, 
-                "[DEBUG:GUI] GUI Click: " + player.getName() + 
-                ", Title: " + title + 
-                ", Slot: " + event.getRawSlot() + 
+            Main.getInstance().debugLog(DebugSystem.GUI,
+                "[DEBUG:GUI] GUI Click: " + player.getName() +
+                ", Type: " + type +
+                ", Slot: " + event.getRawSlot() +
                 ", Item: " + (clickedItem != null ? clickedItem.getType() : "NULL"));
         }
-        
-        // FIXED: Exclude Skill Tree GUI from this listener - let SkillTreeGUIListener handle it exclusively
-        if (title.startsWith(SkillTreeGUI.GUI_TITLE_PREFIX)) {
-            return;
-        }
-        
-        // Handle all other skill-related GUIs
-        if (title.equals("✦ Skills Menu ✦") || 
-            title.startsWith("Skill Details: ") || 
-            title.startsWith("Subskills: ") ||
-            title.startsWith("Abilities: ") ||
-            title.startsWith("Rewards: ") ||
-            title.equals("Rewards") ||
-            title.equals("Reset Confirmation") ||
-            title.startsWith("Milestones: ") ||
-            (title.contains("Details") && (title.contains("Ore Extraction") || title.contains("Gem Carving"))) ||
-            title.startsWith(ChatColor.GOLD + "✦")) {
-            
-            event.setCancelled(true);
-            
-            // Handle clicks on items
-            if (event.getCurrentItem() == null || !event.getCurrentItem().hasItemMeta()) {
+
+        // Exclude Skill Tree GUI - let SkillTreeGUIListener handle it
+        if (type == GUIType.SKILL_TREE) return;
+
+        // Handle skill-related GUIs
+        switch (type) {
+            case SKILLS:
+            case SKILL_MINING: case SKILL_EXCAVATING: case SKILL_FISHING: case SKILL_FARMING: case SKILL_COMBAT:
+            case SUBSKILLS: case SUBSKILL_CODEX:
+            case REWARDS: case RESET_TREE:
+            case ABILITIES: case ABILITY_LIST_PASSIVE: case ABILITY_LIST_ACTIVE: case ABILITY_CONFIG:
+                break;
+            default:
                 return;
-            }
-            
-            ItemStack clickedItem = event.getCurrentItem();
-            
-            // Route to appropriate handler based on GUI title
-            if (title.equals("✦ Skills Menu ✦")) {
-                handleSkillsMenuClick(player, clickedItem);
-            } else if (title.startsWith("Skill Details: ")) {
-                handleSkillDetailsClick(player, clickedItem, event);
-            } else if (title.startsWith("Subskills: ")) {
-                handleSubskillsMenuClick(player, clickedItem, event);
-            } else if (title.startsWith(ChatColor.GOLD + "✦") && title.contains("Details")) {
-                handleSubskillDetailGUIClick(player, clickedItem);
-            } else if (title.startsWith("Rewards: ") || title.equals("Rewards")) {
-                handleRewardsClick(player, clickedItem);
-            } else if (title.startsWith("Milestones: ")) {
-                handleMilestonesClick(player, clickedItem, event);
-            } else if (title.equals("Reset Confirmation")) {
-                ConfirmationGUI.handleConfirmAction(player, clickedItem);
-            }
+        }
+
+        event.setCancelled(true);
+
+        if (event.getCurrentItem() == null || !event.getCurrentItem().hasItemMeta()) return;
+        if (GUIItems.isBlank(event.getCurrentItem())) return;
+
+        ItemStack clickedItem = event.getCurrentItem();
+
+        // Route to appropriate handler based on GUI type
+        if (type == GUIType.SKILLS) {
+            handleSkillsMenuClick(player, clickedItem);
+        } else if (type == GUIType.SKILL_MINING || type == GUIType.SKILL_EXCAVATING ||
+                   type == GUIType.SKILL_FISHING || type == GUIType.SKILL_FARMING || type == GUIType.SKILL_COMBAT) {
+            handleSkillDetailsClick(player, clickedItem, event);
+        } else if (type == GUIType.SUBSKILLS) {
+            handleSubskillsMenuClick(player, clickedItem, event);
+        } else if (type == GUIType.SUBSKILL_CODEX) {
+            handleSubskillDetailGUIClick(player, clickedItem);
+        } else if (type == GUIType.REWARDS) {
+            handleRewardsClick(player, clickedItem);
+        } else if (type == GUIType.RESET_TREE) {
+            ConfirmationGUI.handleConfirmAction(player, clickedItem);
         }
     }
     
@@ -95,22 +95,8 @@ public class SkillGUIListener implements Listener {
     public void onInventoryDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player)) return;
         
-        String title = event.getView().getTitle();
-        
-        // Updated to include all skill-related GUIs including SubskillDetails
-        if (title.equals("✦ Skills Menu ✦") || 
-            title.startsWith("Skill Details: ") || 
-            title.startsWith("Subskills: ") ||
-            title.startsWith("Abilities: ") ||
-            title.startsWith("Rewards: ") ||
-            title.equals("Rewards") ||
-            title.equals("Reset Confirmation") ||
-            title.startsWith("Milestones: ") ||
-            title.startsWith(SkillTreeGUI.GUI_TITLE_PREFIX) ||
-            // FIXED: Better detection for SubskillDetails GUI  
-            (title.contains("Details") && (title.contains("Ore Extraction") || title.contains("Gem Carving"))) ||
-            title.startsWith(ChatColor.GOLD + "✦")) {
-            
+        GUIType type = GUIHolder.getType(event.getInventory());
+        if (type != null) {
             event.setCancelled(true);
         }
     }
@@ -217,12 +203,11 @@ public class SkillGUIListener implements Listener {
         }
         
         // Subskills button - check for both standard and fancy format
-        if (displayName.equals(ChatColor.AQUA + "View Subskills") || 
+        if (displayName.equals(ChatColor.AQUA + "View Subskills") ||
             (displayName.contains("Subskills") && displayName.contains("✦"))) {
-            
-            // Extract skill name from title
-            String skillName = extractSkillFromTitle(title);
-            Skill skill = findSkillByName(skillName);
+
+            GUIType guiType = GUIHolder.getType(event.getInventory());
+            Skill skill = getSkillFromGUIType(guiType);
             
             if (skill != null && skill.isMainSkill()) {
                 player.closeInventory();
@@ -251,8 +236,8 @@ public class SkillGUIListener implements Listener {
         
         // Skill tree button
         if (displayName.contains("Skill Tree") || displayName.contains("✦ Skill Tree")) {
-            String skillName = extractSkillFromTitle(title);
-            Skill skill = findSkillByName(skillName);
+            GUIType guiType = GUIHolder.getType(event.getInventory());
+            Skill skill = getSkillFromGUIType(guiType);
             
             if (skill != null) {
                 player.closeInventory();
@@ -266,8 +251,8 @@ public class SkillGUIListener implements Listener {
         
         // Abilities button
         if (displayName.contains("Abilities")) {
-            String skillName = extractSkillFromTitle(title);
-            Skill skill = findSkillByName(skillName);
+            GUIType guiType = GUIHolder.getType(event.getInventory());
+            Skill skill = getSkillFromGUIType(guiType);
             
             if (skill != null) {
                 // Open abilities GUI when implemented
@@ -278,8 +263,8 @@ public class SkillGUIListener implements Listener {
         
         // Rewards button
         if (displayName.contains("Rewards")) {
-            String skillName = extractSkillFromTitle(title);
-            Skill skill = findSkillByName(skillName);
+            GUIType guiType = GUIHolder.getType(event.getInventory());
+            Skill skill = getSkillFromGUIType(guiType);
             
             if (skill != null) {
                 player.closeInventory();
@@ -576,29 +561,29 @@ public class SkillGUIListener implements Listener {
      */
     private void handleRewardsClick(Player player, ItemStack clickedItem) {
         if (!clickedItem.hasItemMeta() || !clickedItem.getItemMeta().hasDisplayName()) return;
-        
+
         String displayName = clickedItem.getItemMeta().getDisplayName();
-        String title = player.getOpenInventory().getTitle();
-        
-        // Only process the back button in the rewards GUI
-        // Check for both exact match and contains to be more resilient
-        if (displayName.equals(ChatColor.RED + "« Back to Skill Details") || 
+
+        if (displayName.equals(ChatColor.RED + "« Back to Skill Details") ||
             (displayName.contains("Back to Skill Details") && displayName.startsWith(ChatColor.RED.toString()))) {
-            
-            if (title.startsWith("Rewards: ")) {
-                // Extract skill name from GUI title
-                String skillName = title.substring("Rewards: ".length());
-                Skill skill = findSkillByName(skillName);
-                
+
+            String skillId = getSkillIdFromLore(clickedItem);
+            if (skillId != null) {
+                Skill skill = SkillRegistry.getInstance().getSkill(skillId);
                 if (skill != null) {
                     player.closeInventory();
-                    
-                    // Use scheduler to prevent glitches
                     Bukkit.getScheduler().runTaskLater(plugin, () -> {
                         SkillDetailsGUI.openSkillDetailsMenu(player, skill);
                     }, 1L);
+                    return;
                 }
             }
+
+            // Fallback to skills menu
+            player.closeInventory();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                SkillsGUI.openSkillsMenu(player);
+            }, 1L);
         }
     }
     
@@ -671,13 +656,19 @@ public class SkillGUIListener implements Listener {
     }
     
     /**
-     * Extract skill name from title with format "Skill Details: SkillName"
+     * Get the Skill object from a skill-detail GUIType
      */
-    private String extractSkillFromTitle(String title) {
-        if (title != null && title.startsWith("Skill Details: ")) {
-            return title.substring("Skill Details: ".length());
+    private Skill getSkillFromGUIType(GUIType type) {
+        SkillType skillType = null;
+        switch (type) {
+            case SKILL_MINING:     skillType = SkillType.MINING; break;
+            case SKILL_EXCAVATING: skillType = SkillType.EXCAVATING; break;
+            case SKILL_FISHING:    skillType = SkillType.FISHING; break;
+            case SKILL_FARMING:    skillType = SkillType.FARMING; break;
+            case SKILL_COMBAT:     skillType = SkillType.COMBAT; break;
+            default: return null;
         }
-        return null;
+        return SkillRegistry.getInstance().getSkill(skillType);
     }
     
     /**

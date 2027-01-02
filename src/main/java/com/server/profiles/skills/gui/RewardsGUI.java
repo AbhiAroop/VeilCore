@@ -9,13 +9,14 @@ import java.util.TreeMap;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
-import org.bukkit.enchantments.Enchantment;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.skills.core.Skill;
@@ -54,7 +55,7 @@ public class RewardsGUI {
      */
     public static void openRewardsMenu(Player player, Skill skill) {
         // Create inventory
-        Inventory gui = Bukkit.createInventory(null, 54, GUI_TITLE_PREFIX + skill.getDisplayName());
+        Inventory gui = GUIItems.create(GUIType.REWARDS);
         
         // Get player profile
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
@@ -181,11 +182,13 @@ public class RewardsGUI {
         gui.setItem(5, explanationItem);
         
         // Add back button with enhanced style
-        ItemStack backButton = new ItemStack(Material.ARROW);
+        ItemStack backButton = new ItemStack(Material.PAPER);
         ItemMeta backMeta = backButton.getItemMeta();
+        backMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         backMeta.setDisplayName(ChatColor.RED + "« Back to Skill Details");
         List<String> backLore = new ArrayList<>();
         backLore.add(ChatColor.GRAY + "Return to skill details screen");
+        backLore.add(ChatColor.BLACK + "SKILL_ID:" + skill.getId());
         backMeta.setLore(backLore);
         backButton.setItemMeta(backMeta);
         gui.setItem(45, backButton);
@@ -245,17 +248,13 @@ public class RewardsGUI {
     /**
      * Create milestone rewards display item
      */
-    private static ItemStack createMilestoneRewardsItem(Skill skill, int level, boolean earned, 
+    private static ItemStack createMilestoneRewardsItem(Skill skill, int level, boolean earned,
                                                     PlayerProfile profile) {
-        ItemStack item = new ItemStack(Material.BEACON);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
-        if (earned) {
-            meta.addEnchant(org.bukkit.enchantments.Enchantment.AQUA_AFFINITY, 1, true);
-            meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS);
-        }
-        
-        meta.setDisplayName((earned ? ChatColor.GREEN : ChatColor.YELLOW) + 
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+
+        meta.setDisplayName((earned ? ChatColor.GREEN : ChatColor.YELLOW) +
                         "✦ Level " + level + " Milestone Rewards");
         
         List<String> lore = new ArrayList<>();
@@ -343,36 +342,9 @@ public class RewardsGUI {
      * Create an item with skill information
      */
     private static ItemStack createSkillInfoItem(Skill skill, SkillLevel level) {
-        Material icon;
-        
-        // Choose appropriate icon based on skill type
-        switch (skill.getId()) {
-            case "mining":
-                icon = Material.DIAMOND_PICKAXE;
-                break;
-            case "excavating":
-                icon = Material.DIAMOND_SHOVEL;
-                break;
-            case "fishing":
-                icon = Material.FISHING_ROD;
-                break;
-            case "farming":
-                icon = Material.DIAMOND_HOE;
-                break;
-            case "combat":
-                icon = Material.DIAMOND_SWORD;
-                break;
-            default:
-                icon = Material.NETHER_STAR;
-                break;
-        }
-        
-        ItemStack item = new ItemStack(icon);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
-        // Add enchant glow
-        meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         // Set display name with fancy formatting
         meta.setDisplayName(ChatColor.GOLD + "✦ " + skill.getDisplayName() + " " + 
@@ -421,15 +393,12 @@ public class RewardsGUI {
     /**
      * Create a summary item showing all reward totals
      */
-    private static ItemStack createSummaryItem(Map<String, Double> totalStatBoosts, 
-                                             int totalUnlocks, int totalItems, 
+    private static ItemStack createSummaryItem(Map<String, Double> totalStatBoosts,
+                                             int totalUnlocks, int totalItems,
                                              int totalCurrency, int totalPerks) {
-        ItemStack item = new ItemStack(Material.GOLDEN_APPLE);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
-        // Add enchant glow
-        meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.setDisplayName(ChatColor.LIGHT_PURPLE + "✦ Rewards Summary");
         
@@ -516,33 +485,10 @@ private static Map<SkillToken.TokenTier, Integer> calculateTokensForLevel(int le
 private static ItemStack createRewardItem(int level, List<SkillReward> rewards, boolean unlocked) {
     boolean isMilestone = level % 5 == 0;
     boolean isEmpty = rewards == null || rewards.isEmpty();
-    
-    // Choose icon based on content
-    Material icon = Material.PAPER;
-    if (isEmpty && isMilestone) {
-        // Milestone with no rewards - use token icon
-        icon = Material.GOLD_NUGGET;
-    } else if (isEmpty) {
-        // No rewards - use placeholder
-        icon = Material.LIGHT_GRAY_STAINED_GLASS_PANE;
-    } else if (rewards.size() == 1) {
-        // Single reward - use specific icon
-        icon = REWARD_TYPE_ICONS.getOrDefault(rewards.get(0).getType(), Material.PAPER);
-    } else if (rewards.size() > 1) {
-        // Multiple rewards
-        icon = Material.CHEST;
-    }
-    
-    // For locked items, use different appearance
-    ItemStack item = unlocked ? new ItemStack(icon) : 
-                (isMilestone ? new ItemStack(Material.GILDED_BLACKSTONE) : new ItemStack(Material.BARRIER));
+
+    ItemStack item = new ItemStack(Material.PAPER);
     ItemMeta meta = item.getItemMeta();
-    
-    // Add enchant glow for unlocked items (unless it's a barrier)
-    if (unlocked && !isEmpty) {
-        meta.addEnchant(Enchantment.AQUA_AFFINITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-    }
+    meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
     
     // Set display name with level - special formatting for milestones
     if (isMilestone) {
@@ -616,8 +562,9 @@ private static ItemStack createRewardItem(int level, List<SkillReward> rewards, 
  * Create a milestone info item explaining the NEW tiered milestone reward system
  */
 private static ItemStack createMilestoneInfoItem(boolean isMainSkill) {
-    ItemStack infoItem = new ItemStack(Material.KNOWLEDGE_BOOK);
+    ItemStack infoItem = new ItemStack(Material.PAPER);
     ItemMeta meta = infoItem.getItemMeta();
+    meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
     meta.setDisplayName(ChatColor.GOLD + "✦ Milestone System ✦");
     
     List<String> lore = new ArrayList<>();
@@ -669,35 +616,35 @@ private static ItemStack createMilestoneInfoItem(boolean isMainSkill) {
      * Create an explanation item for the rewards menu
      */
     private static ItemStack createExplanationItem() {
-        ItemStack item = new ItemStack(Material.ENCHANTED_BOOK);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+
         // Set display name with improved formatting
         meta.setDisplayName(ChatColor.GOLD + "✦ About Skill Rewards");
-        
+
         // Create lore with divider and color-coding
         List<String> lore = new ArrayList<>();
         lore.add(ChatColor.DARK_GRAY + "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬");
         lore.add(ChatColor.GRAY + "Skill rewards are permanent bonuses");
         lore.add(ChatColor.GRAY + "you earn as you level up skills.");
         lore.add("");
-        
+
         lore.add(ChatColor.GOLD + "» " + ChatColor.YELLOW + "Types of rewards:");
-        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.STAT_BOOST) + "• Stat Boosts: " + 
+        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.STAT_BOOST) + "• Stat Boosts: " +
                 ChatColor.WHITE + "Increase your player stats");
-        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.ITEM) + "• Items: " + 
+        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.ITEM) + "• Items: " +
                 ChatColor.WHITE + "Receive special items");
-        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.CURRENCY) + "• Currency: " + 
+        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.CURRENCY) + "• Currency: " +
                 ChatColor.WHITE + "Earn various currencies");
-        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.UNLOCK) + "• Unlocks: " + 
+        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.UNLOCK) + "• Unlocks: " +
                 ChatColor.WHITE + "Gain access to new features");
-        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.PERK) + "• Perks: " + 
+        lore.add(REWARD_TYPE_COLORS.get(SkillRewardType.PERK) + "• Perks: " +
                 ChatColor.WHITE + "Receive passive benefits");
-        
+
         meta.setLore(lore);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         item.setItemMeta(meta);
-        
+
         return item;
     }
     
@@ -740,50 +687,13 @@ private static ItemStack createMilestoneInfoItem(boolean isMainSkill) {
      * Create decorative border for GUI
      */
     private static void createBorder(Inventory gui) {
-        ItemStack blue = createGlassPane(Material.BLUE_STAINED_GLASS_PANE);
-        ItemStack cyan = createGlassPane(Material.CYAN_STAINED_GLASS_PANE);
-        ItemStack corner = createGlassPane(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
-        
-        // Set corners
-        gui.setItem(0, corner);
-        gui.setItem(8, corner);
-        gui.setItem(45, corner); // Don't override back button
-        gui.setItem(53, corner);
-        
-        // Top and bottom borders with alternating colors
-        for (int i = 1; i < 8; i++) {
-            gui.setItem(i, i % 2 == 0 ? blue : cyan);
-            gui.setItem(45 + i, i % 2 == 0 ? blue : cyan);
-        }
-        
-        // Side borders
-        for (int i = 1; i <= 4; i++) {
-            gui.setItem(i * 9, i % 2 == 0 ? blue : cyan);
-            gui.setItem(i * 9 + 8, i % 2 == 0 ? blue : cyan);
-        }
+        GUIItems.applyBorder(gui, "purple");
     }
-    
+
     /**
-     * Create glass pane with empty name
-     */
-    private static ItemStack createGlassPane(Material material) {
-        ItemStack pane = new ItemStack(material);
-        ItemMeta meta = pane.getItemMeta();
-        meta.setDisplayName(" ");
-        pane.setItemMeta(meta);
-        return pane;
-    }
-    
-    /**
-     * Fill empty slots with black glass panes
+     * Fill empty slots with filler panes
      */
     private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = createGlassPane(Material.BLACK_STAINED_GLASS_PANE);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        GUIItems.fillEmpty(gui);
     }
 }

@@ -5,11 +5,14 @@ import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.data.ChallengeProgress;
 import com.server.islands.data.IslandChallenge;
 import com.server.islands.data.IslandChallenge.ChallengeCategory;
@@ -56,23 +59,15 @@ public class ChallengeCategoryGUI {
                 List<IslandChallenge> pageChallenges = allChallenges.subList(startIndex, endIndex);
                 
                 Bukkit.getScheduler().runTask(challengeManager.getPlugin(), () -> {
-                    Inventory inv = Bukkit.createInventory(null, 54,
-                        Component.text(category.getIcon() + " " + category.getDisplayName() + " Challenges", 
-                            NamedTextColor.GOLD, TextDecoration.BOLD));
+                    Inventory inv = GUIItems.create(GUIType.CHALLENGE_BOARD);
                     
                     // Decorative borders
-                    Material borderMaterial = getBorderMaterial(category);
-                    ItemStack border = new ItemStack(borderMaterial);
-                    ItemMeta borderMeta = border.getItemMeta();
-                    borderMeta.displayName(Component.text(" "));
-                    border.setItemMeta(borderMeta);
-                    
-                    for (int i = 0; i < 9; i++) inv.setItem(i, border);
-                    for (int i = 45; i < 54; i++) inv.setItem(i, border);
+                    GUIItems.applyBorder(inv, "cyan");
                     
                     // Category info
-                    ItemStack categoryInfo = new ItemStack(getCategoryMaterial(category));
+                    ItemStack categoryInfo = new ItemStack(Material.PAPER);
                     ItemMeta infoMeta = categoryInfo.getItemMeta();
+                    infoMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
                     infoMeta.displayName(Component.text(category.getDisplayName(), NamedTextColor.GOLD, TextDecoration.BOLD)
                         .decoration(TextDecoration.ITALIC, false));
                     
@@ -141,8 +136,9 @@ public class ChallengeCategoryGUI {
                     
                     // Navigation buttons
                     if (currentPage > 1) {
-                        ItemStack prev = new ItemStack(Material.ARROW);
+                        ItemStack prev = new ItemStack(Material.PAPER);
                         ItemMeta prevMeta = prev.getItemMeta();
+                        prevMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
                         prevMeta.displayName(Component.text("← Previous Page", NamedTextColor.YELLOW)
                             .decoration(TextDecoration.ITALIC, false));
                         List<Component> prevLore = new ArrayList<>();
@@ -154,8 +150,9 @@ public class ChallengeCategoryGUI {
                     }
                     
                     if (currentPage < totalPages) {
-                        ItemStack next = new ItemStack(Material.ARROW);
+                        ItemStack next = new ItemStack(Material.PAPER);
                         ItemMeta nextMeta = next.getItemMeta();
+                        nextMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
                         nextMeta.displayName(Component.text("Next Page →", NamedTextColor.YELLOW)
                             .decoration(TextDecoration.ITALIC, false));
                         List<Component> nextLore = new ArrayList<>();
@@ -166,14 +163,33 @@ public class ChallengeCategoryGUI {
                         inv.setItem(50, next);
                     }
                     
-                    // Back button
-                    ItemStack back = new ItemStack(Material.BARRIER);
+                    // Back button - region: back [45]
+                    ItemStack back = new ItemStack(Material.PAPER);
                     ItemMeta backMeta = back.getItemMeta();
+                    backMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
                     backMeta.displayName(Component.text("← Back to Categories", NamedTextColor.RED)
                         .decoration(TextDecoration.ITALIC, false));
                     back.setItemMeta(backMeta);
-                    inv.setItem(49, back);
-                    
+                    inv.setItem(45, back);
+
+                    // Help - region: help [53]
+                    ItemStack help = new ItemStack(Material.PAPER);
+                    ItemMeta helpMeta = help.getItemMeta();
+                    helpMeta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
+                    helpMeta.displayName(Component.text("§e§lHelp")
+                        .decoration(TextDecoration.ITALIC, false));
+                    List<Component> helpLore = new ArrayList<>();
+                    helpLore.add(Component.empty());
+                    helpLore.add(Component.text("Complete challenges to earn", NamedTextColor.GRAY)
+                        .decoration(TextDecoration.ITALIC, false));
+                    helpLore.add(Component.text("Island Tokens for upgrades!", NamedTextColor.GRAY)
+                        .decoration(TextDecoration.ITALIC, false));
+                    helpMeta.lore(helpLore);
+                    help.setItemMeta(helpMeta);
+                    inv.setItem(53, help);
+
+                    GUIItems.fillEmpty(inv);
+
                     player.openInventory(inv);
                 });
             });
@@ -194,22 +210,19 @@ public class ChallengeCategoryGUI {
      */
     private static ItemStack createChallengeItem(IslandChallenge challenge, ChallengeProgress progress, 
                                                  boolean isCompleted, boolean prerequisitesMet) {
-        Material material;
         NamedTextColor nameColor;
-        
+
         if (isCompleted) {
-            material = Material.LIME_STAINED_GLASS_PANE;
             nameColor = NamedTextColor.GREEN;
         } else if (!prerequisitesMet) {
-            material = Material.RED_STAINED_GLASS_PANE;
             nameColor = NamedTextColor.DARK_GRAY;
         } else {
-            material = Material.PAPER;
             nameColor = NamedTextColor.YELLOW;
         }
-        
-        ItemStack item = new ItemStack(material);
+
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text(challenge.getName(), nameColor, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
@@ -279,25 +292,6 @@ public class ChallengeCategoryGUI {
         meta.lore(lore);
         item.setItemMeta(meta);
         return item;
-    }
-    
-    /**
-     * Gets the border material based on category.
-     */
-    private static Material getBorderMaterial(ChallengeCategory category) {
-        switch (category) {
-            case FARMING: return Material.LIME_STAINED_GLASS_PANE;
-            case MINING: return Material.GRAY_STAINED_GLASS_PANE;
-            case COMBAT: return Material.RED_STAINED_GLASS_PANE;
-            case BUILDING: return Material.ORANGE_STAINED_GLASS_PANE;
-            case CRAFTING: return Material.BROWN_STAINED_GLASS_PANE;
-            case EXPLORATION: return Material.LIGHT_BLUE_STAINED_GLASS_PANE;
-            case ECONOMY: return Material.GREEN_STAINED_GLASS_PANE;
-            case SOCIAL: return Material.PINK_STAINED_GLASS_PANE;
-            case PROGRESSION: return Material.PURPLE_STAINED_GLASS_PANE;
-            case SPECIAL: return Material.YELLOW_STAINED_GLASS_PANE;
-            default: return Material.WHITE_STAINED_GLASS_PANE;
-        }
     }
     
     /**

@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -16,6 +17,9 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.items.ItemType;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
@@ -33,7 +37,7 @@ public class CosmeticGUI implements Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!event.getView().getTitle().equals(GUI_TITLE)) return;
+        if (!GUIHolder.isType(event.getInventory(), GUIType.COSMETICS)) return;
         event.setCancelled(true); // Cancel all clicks by default
         
         Player player = (Player) event.getWhoClicked();
@@ -111,7 +115,7 @@ public class CosmeticGUI implements Listener {
 
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
-        if (!event.getView().getTitle().equals(GUI_TITLE)) return;
+        if (!GUIHolder.isType(event.getInventory(), GUIType.COSMETICS)) return;
         
         Player player = (Player) event.getPlayer();
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
@@ -148,7 +152,7 @@ public class CosmeticGUI implements Listener {
 
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (event.getView().getTitle().equals(GUI_TITLE)) {
+        if (GUIHolder.isType(event.getInventory(), GUIType.COSMETICS)) {
             event.setCancelled(true);
         }
     }
@@ -162,15 +166,16 @@ public class CosmeticGUI implements Listener {
         return -1;
     }
     private static boolean isSlotIndicator(ItemStack item) {
-        return item != null && 
-               item.getType() == Material.LIGHT_GRAY_STAINED_GLASS_PANE && 
-               item.hasItemMeta() && 
+        return item != null &&
+               item.getType() == Material.PAPER &&
+               item.hasItemMeta() &&
                item.getItemMeta().getDisplayName().contains("Slot");
     }
 
     private static ItemStack createSlotIndicator(ItemType type) {
-        ItemStack item = new ItemStack(Material.LIGHT_GRAY_STAINED_GLASS_PANE);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         String name = type.toString().substring(9).toLowerCase();
         meta.setDisplayName("§6§l" + name.substring(0, 1).toUpperCase() + name.substring(1) + " Slot");
         meta.setLore(Arrays.asList(
@@ -182,7 +187,7 @@ public class CosmeticGUI implements Listener {
     }
 
     public static void openCosmeticMenu(Player player) {
-        Inventory gui = Bukkit.createInventory(null, 54, GUI_TITLE);
+        Inventory gui = GUIItems.create(GUIType.COSMETICS);
 
         // Get player's cosmetics from active profile
         Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
@@ -203,24 +208,17 @@ public class CosmeticGUI implements Listener {
             }
         }
 
-        // Fill empty slots with black glass panes
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta fillerMeta = filler.getItemMeta();
-        fillerMeta.setDisplayName(" ");
-        filler.setItemMeta(fillerMeta);
-
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        // Apply purple-themed border and fill empty slots
+        GUIItems.applyBorder(gui, "purple");
+        GUIItems.fillEmpty(gui);
 
         player.openInventory(gui);
     }
 
     private static void createSlotIndicator(Inventory gui, int slot, ItemType type) {
-        ItemStack item = new ItemStack(Material.LIGHT_GRAY_STAINED_GLASS_PANE);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         String name = type.toString().substring(9).toLowerCase(); // Remove "COSMETIC_" prefix
         meta.setDisplayName("§6§l" + name.substring(0, 1).toUpperCase() + name.substring(1) + " Slot");
         meta.setLore(Arrays.asList("§7Place cosmetic item here"));

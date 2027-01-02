@@ -47,21 +47,26 @@ public class IslandSettingsGUIListener implements Listener {
         if (clicked == null || !clicked.hasItemMeta()) return;
         
         int slot = event.getSlot();
-        
-        // Island Name Change (slot 13)
-        if (slot == 13) {
+
+        // Region slot sets from slots.json island_settings
+        java.util.Set<Integer> renameSlots = java.util.Set.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17);
+        java.util.Set<Integer> pvpSlots = java.util.Set.of(18, 19, 20, 21, 27, 28, 29, 30, 36, 37, 38, 39);
+        java.util.Set<Integer> visitorSlots = java.util.Set.of(23, 24, 25, 26, 32, 33, 34, 35, 41, 42, 43, 44);
+
+        // Island Name Change - region: rename
+        if (renameSlots.contains(slot)) {
             handleNameChange(player);
         }
-        // PVP Toggle (slot 20)
-        else if (slot == 20) {
+        // PVP Toggle - region: pvp
+        else if (pvpSlots.contains(slot)) {
             handlePvPToggle(player);
         }
-        // Visitor Access Toggle (slot 24)
-        else if (slot == 24) {
+        // Visitor Access Toggle - region: visitors
+        else if (visitorSlots.contains(slot)) {
             handleVisitorToggle(player);
         }
-        // Back button (slot 49)
-        else if (slot == 49) {
+        // Back button - region: back [45] or help [53]
+        else if (slot == 45 || slot == 53) {
             player.closeInventory();
             IslandMenuGUI.open(player, islandManager);
         }

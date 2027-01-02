@@ -11,6 +11,9 @@ import org.bukkit.event.inventory.InventoryType.SlotType;
 
 import com.server.Main;
 import com.server.debug.DebugManager.DebugSystem;
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
+import com.server.gui.GUIItems;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.gui.ProfileGUI;
 import com.server.profiles.gui.StatsGUI;
@@ -28,58 +31,38 @@ public class GUIListener implements Listener {
         this.plugin = plugin;
     }
     
-   @EventHandler(priority = EventPriority.HIGH) 
+   @EventHandler(priority = EventPriority.HIGH)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player)) return;
-        
-        String title = event.getView().getTitle();
-        Player player = (Player) event.getWhoClicked();
 
-        // CRITICAL FIX: Completely skip furnace GUI processing in GUIListener
-        if (title != null && title.contains("Furnace")) {
-            // This is a furnace GUI - let CustomFurnaceListener handle it exclusively
-            return;
-        }
-        
+        Player player = (Player) event.getWhoClicked();
+        GUIType type = GUIHolder.getType(event.getInventory());
+
+        if (type == null) return;
+
         // Debug the click to help troubleshoot
         if (plugin.isDebugEnabled(DebugSystem.GUI)) {
-            plugin.debugLog(DebugSystem.GUI,"GUI Click: " + player.getName() + 
-                                   ", Title: " + title + 
-                                   ", Slot: " + event.getSlot() + 
-                                   ", Item: " + (event.getCurrentItem() != null ? 
+            plugin.debugLog(DebugSystem.GUI,"GUI Click: " + player.getName() +
+                                   ", Type: " + type +
+                                   ", Slot: " + event.getSlot() +
+                                   ", Item: " + (event.getCurrentItem() != null ?
                                                event.getCurrentItem().getType().name() : "null"));
         }
-        
-        // Cancel clicks in all menu GUIs (with robust checks for different title formats)
-        if (title.equals(ProfileGUI.PLAYER_MENU_TITLE) || 
-            title.equals(ProfileGUI.PROFILE_SELECTION_TITLE) || 
-            (title.contains("Stats") && (title.contains("⚔") || title.startsWith(ChatColor.GOLD + "✦"))) || 
-            title.equals(ChatColor.GOLD + "✦ " + ChatColor.AQUA + "Skills Menu" + ChatColor.GOLD + " ✦") ||
-            title.contains("Cosmetic Equipment") ||
-            title.contains("Rewards:") ||
-            title.contains("Skill Details:") ||
-            title.contains("Abilities:") ||
-            title.contains("VeinMiner Config") ||
-            title.contains("OreConduit Config")) {
-            
-            // Always cancel the click first to prevent item removal
-            event.setCancelled(true);
-            
-            // Process click based on GUI type
-            if (title.equals(ProfileGUI.PLAYER_MENU_TITLE)) {
-                handleMainMenuClick(event);
-            }
-            else if (title.equals(ProfileGUI.PROFILE_SELECTION_TITLE)) {
-                if (event.getClickedInventory() == event.getView().getTopInventory()) handleProfileSelection(event);
-            }
-        }
-        
-        // Additional protection - cancel any slot clicks in hotbar or outside for all GUIs
-        if ((title.equals(ProfileGUI.PLAYER_MENU_TITLE) || 
-             title.equals(ProfileGUI.PROFILE_SELECTION_TITLE)) &&
-            (event.getSlotType() == SlotType.OUTSIDE || 
-             event.getSlot() >= event.getView().getTopInventory().getSize())) {
-            event.setCancelled(true);
+
+        // Cancel clicks in all menu GUIs
+        event.setCancelled(true);
+
+        // Process click based on GUI type
+        if (type == GUIType.PLAYER_MENU) {
+            if (GUIItems.isBlank(event.getCurrentItem())) return;
+            handleMainMenuClick(event);
+        } else if (type == GUIType.PROFILE_SELECTION) {
+            if (event.getClickedInventory() == event.getView().getTopInventory()) handleProfileSelection(event);
+        } else if (type == GUIType.STATS) {
+            if (GUIItems.isBlank(event.getCurrentItem())) return;
+            handleStatsClick(event);
+        } else {
+            if (GUIItems.isBlank(event.getCurrentItem())) return;
         }
     }
 
@@ -107,9 +90,42 @@ public class GUIListener implements Listener {
                 player.closeInventory();
                 SkillsGUI.openSkillsMenu(player);
             }
-            else if (itemName.contains("Currency Balances")) {
-                player.sendMessage(ChatColor.YELLOW + "Use /balance to check your balances");
+            else if (itemName.contains("Cosmetics")) {
                 player.closeInventory();
+                com.server.cosmetics.CosmeticGUI.openCosmeticMenu(player);
+            }
+            else if (itemName.contains("Island Menu")) {
+                player.closeInventory();
+                player.performCommand("island");
+            }
+            else if (itemName.contains("Close")) {
+                player.closeInventory();
+            }
+        }
+    }
+
+    /**
+     * Handle clicks in the stats menu
+     */
+    private void handleStatsClick(InventoryClickEvent event) {
+        if (event.getCurrentItem() == null) return;
+
+        Player player = (Player) event.getWhoClicked();
+
+        if (event.getCurrentItem().hasItemMeta() && event.getCurrentItem().getItemMeta().hasDisplayName()) {
+            String itemName = ChatColor.stripColor(event.getCurrentItem().getItemMeta().getDisplayName());
+
+            if (itemName.contains("Back to Menu")) {
+                player.closeInventory();
+                ProfileGUI.openMainMenu(player);
+            }
+            else if (itemName.contains("How Stats Work")) {
+                player.closeInventory();
+                player.sendMessage(ChatColor.GREEN + "=== " + ChatColor.GOLD + "Stats Guide" + ChatColor.GREEN + " ===");
+                player.sendMessage(ChatColor.YELLOW + "• Stats are calculated from your base values + equipment");
+                player.sendMessage(ChatColor.YELLOW + "• Green numbers show bonuses from gear");
+                player.sendMessage(ChatColor.YELLOW + "• Hover over each section for detailed breakdowns");
+                player.sendMessage(ChatColor.YELLOW + "• Fortune stats affect drop rates for skills");
             }
         }
     }
@@ -130,17 +146,26 @@ public class GUIListener implements Listener {
                                    ", Item=" + event.getCurrentItem().getType().name());
         }
         
-        // Handle back button
-        if (slot == 36 && event.getCurrentItem().getType() == Material.ARROW) {
+        // Handle back button (slot 45)
+        if (slot == 45) {
             player.closeInventory();
             ProfileGUI.openMainMenu(player);
             return;
         }
-        
-        // Handle profile slots (now vertically arranged at slots 13, 22, 31)
-        if (slot == 13 || slot == 22 || slot == 31) {
-            // Convert GUI slot to profile slot (13 -> 0, 22 -> 1, 31 -> 2)
-            int profileSlot = (slot - 13) / 9;
+
+        // Handle profile slots — each profile is a 3-wide column, head items at row-2 center:
+        // Profile 1: slots 0-2,9-11,18-20,27-29,36-38 → head at 10
+        // Profile 2: slots 3-5,12-14,21-23,30-32,39-41 → head at 13
+        // Profile 3: slots 6-8,15-17,24-26,33-35,42-44 → head at 16
+        int profileSlot = -1;
+        int[] profile1 = {0,1,2,9,10,11,18,19,20,27,28,29,36,37,38};
+        int[] profile2 = {3,4,5,12,13,14,21,22,23,30,31,32,39,40,41};
+        int[] profile3 = {6,7,8,15,16,17,24,25,26,33,34,35,42,43,44};
+        for (int s : profile1) if (s == slot) { profileSlot = 0; break; }
+        if (profileSlot < 0) for (int s : profile2) if (s == slot) { profileSlot = 1; break; }
+        if (profileSlot < 0) for (int s : profile3) if (s == slot) { profileSlot = 2; break; }
+
+        if (profileSlot >= 0) {
             
             if (plugin.isDebugEnabled(DebugSystem.GUI)) {
                 plugin.debugLog(DebugSystem.GUI,"Profile slot calculation: " + slot + " -> Profile #" + profileSlot);

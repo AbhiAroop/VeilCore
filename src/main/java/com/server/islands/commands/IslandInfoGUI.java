@@ -8,11 +8,14 @@ import java.util.UUID;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.data.IslandStatistics;
 import com.server.islands.data.PlayerIsland;
 import com.server.islands.managers.IslandManager;
@@ -34,42 +37,52 @@ public class IslandInfoGUI {
      */
     public static void openForOwnIsland(Player player, PlayerIsland island, IslandManager islandManager) {
         Bukkit.getScheduler().runTask(islandManager.getPlugin(), () -> {
-            Inventory gui = Bukkit.createInventory(null, 54, GUI_TITLE);
+            Inventory gui = GUIItems.create(GUIType.ISLAND_INFO);
             
             // Add cyan borders first
             addBorders(gui);
             
-            // Title/Header (slot 4)
-            gui.setItem(4, createHeaderItem(island));
-            
-            // Island Basic Info (slot 20)
-            gui.setItem(20, createIslandInfoItem(island));
-            
-            // Statistics (slot 22)
-            gui.setItem(22, createStatisticsItem(island));
-            
-            // Upgrades Info (slot 24)
-            gui.setItem(24, createUpgradesItem(island));
-            
-            // Members Info (slot 29)
-            gui.setItem(29, createMembersItem(island));
-            
-            // Economy Info (slot 31)
-            gui.setItem(31, createEconomyItem(island));
-            
-            // Settings Info (slot 33)
-            gui.setItem(33, createSettingsItem(island));
-            
-            // Back button (slot 49)
-            gui.setItem(49, createBackButton());
-            
+            // Title/Header - region: header [1,2,3,4,5,6,7]
+            ItemStack headerItem = createHeaderItem(island);
+            for (int s : new int[]{1, 2, 3, 4, 5, 6, 7}) gui.setItem(s, headerItem);
+
+            // Island Basic Info - region: basic [9,10,11,18,19,20]
+            ItemStack basicItem = createIslandInfoItem(island);
+            for (int s : new int[]{9, 10, 11, 18, 19, 20}) gui.setItem(s, basicItem);
+
+            // Statistics - region: statistics [12,13,14,21,22,23]
+            ItemStack statsItem = createStatisticsItem(island);
+            for (int s : new int[]{12, 13, 14, 21, 22, 23}) gui.setItem(s, statsItem);
+
+            // Upgrades Info - region: upgrades [15,16,17,24,25,26]
+            ItemStack upgradesItem = createUpgradesItem(island);
+            for (int s : new int[]{15, 16, 17, 24, 25, 26}) gui.setItem(s, upgradesItem);
+
+            // Members Info - region: members [27,28,29,36,37,38]
+            ItemStack membersItem = createMembersItem(island);
+            for (int s : new int[]{27, 28, 29, 36, 37, 38}) gui.setItem(s, membersItem);
+
+            // Economy Info - region: economy [30,31,32,39,40,41]
+            ItemStack economyItem = createEconomyItem(island);
+            for (int s : new int[]{30, 31, 32, 39, 40, 41}) gui.setItem(s, economyItem);
+
+            // Settings Info - region: settings [33,34,35,42,43,44]
+            ItemStack settingsItem = createSettingsItem(island);
+            for (int s : new int[]{33, 34, 35, 42, 43, 44}) gui.setItem(s, settingsItem);
+
+            // Back button - region: back [45]
+            gui.setItem(45, createBackButton());
+
+            // Help - region: help [53]
+            gui.setItem(53, createBackButton());
+
             // Fill empty slots
             fillEmptySlots(gui);
-            
+
             player.openInventory(gui);
         });
     }
-    
+
     /**
      * Opens the island info GUI for any player's island (used by command)
      */
@@ -81,7 +94,7 @@ public class IslandInfoGUI {
                     .append(Component.text("That player doesn't have an island!", NamedTextColor.RED)));
                 return;
             }
-            
+
             // Now load the island by ID
             islandManager.loadIsland(islandId).thenAccept(island -> {
                 if (island == null) {
@@ -89,41 +102,51 @@ public class IslandInfoGUI {
                         .append(Component.text("Failed to load island data!", NamedTextColor.RED)));
                     return;
                 }
-                
+
                 // Open GUI on main thread
                 Bukkit.getScheduler().runTask(islandManager.getPlugin(), () -> {
-                    Inventory gui = Bukkit.createInventory(null, 54, GUI_TITLE);
-                    
+                    Inventory gui = GUIItems.create(GUIType.ISLAND_INFO);
+
                     // Add cyan borders first
                     addBorders(gui);
-                    
-                    // Title/Header (slot 4)
-                    gui.setItem(4, createHeaderItem(island));
-                    
-                    // Island Basic Info (slot 20)
-                    gui.setItem(20, createIslandInfoItem(island));
-                    
-                    // Statistics (slot 22)
-                    gui.setItem(22, createStatisticsItem(island));
-                    
-                    // Upgrades Info (slot 24)
-                    gui.setItem(24, createUpgradesItem(island));
-                    
-                    // Members Info (slot 29)
-                    gui.setItem(29, createMembersItem(island));
-                    
-                    // Economy Info (slot 31)
-                    gui.setItem(31, createEconomyItem(island));
-                    
-                    // Settings Info (slot 33)
-                    gui.setItem(33, createSettingsItem(island));
-                    
-                    // Back button (slot 49)
-                    gui.setItem(49, createBackButton());
-                    
+
+                    // Title/Header - region: header [1,2,3,4,5,6,7]
+                    ItemStack headerItem = createHeaderItem(island);
+                    for (int s : new int[]{1, 2, 3, 4, 5, 6, 7}) gui.setItem(s, headerItem);
+
+                    // Island Basic Info - region: basic [9,10,11,18,19,20]
+                    ItemStack basicItem = createIslandInfoItem(island);
+                    for (int s : new int[]{9, 10, 11, 18, 19, 20}) gui.setItem(s, basicItem);
+
+                    // Statistics - region: statistics [12,13,14,21,22,23]
+                    ItemStack statsItem = createStatisticsItem(island);
+                    for (int s : new int[]{12, 13, 14, 21, 22, 23}) gui.setItem(s, statsItem);
+
+                    // Upgrades Info - region: upgrades [15,16,17,24,25,26]
+                    ItemStack upgradesItem = createUpgradesItem(island);
+                    for (int s : new int[]{15, 16, 17, 24, 25, 26}) gui.setItem(s, upgradesItem);
+
+                    // Members Info - region: members [27,28,29,36,37,38]
+                    ItemStack membersItem = createMembersItem(island);
+                    for (int s : new int[]{27, 28, 29, 36, 37, 38}) gui.setItem(s, membersItem);
+
+                    // Economy Info - region: economy [30,31,32,39,40,41]
+                    ItemStack economyItem = createEconomyItem(island);
+                    for (int s : new int[]{30, 31, 32, 39, 40, 41}) gui.setItem(s, economyItem);
+
+                    // Settings Info - region: settings [33,34,35,42,43,44]
+                    ItemStack settingsItem = createSettingsItem(island);
+                    for (int s : new int[]{33, 34, 35, 42, 43, 44}) gui.setItem(s, settingsItem);
+
+                    // Back button - region: back [45]
+                    gui.setItem(45, createBackButton());
+
+                    // Help - region: help [53]
+                    gui.setItem(53, createBackButton());
+
                     // Fill empty slots
                     fillEmptySlots(gui);
-                    
+
                     player.openInventory(gui);
                 });
             });
@@ -134,34 +157,17 @@ public class IslandInfoGUI {
      * Add cyan border decoration around the GUI
      */
     private static void addBorders(Inventory gui) {
-        ItemStack border = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
-        ItemMeta meta = border.getItemMeta();
-        meta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        border.setItemMeta(meta);
-        
-        // Top and bottom rows (0-8, 45-53)
-        for (int i = 0; i < 9; i++) {
-            if (i != 4 && i != 49) { // Skip title and back button slots
-                gui.setItem(i, border.clone());
-            }
-            if (i != 49 - 45) { // Adjust for bottom row
-                gui.setItem(45 + i, border.clone());
-            }
-        }
-        
-        // Left and right columns
-        for (int row = 1; row < 5; row++) {
-            gui.setItem(row * 9, border.clone());
-            gui.setItem(row * 9 + 8, border.clone());
-        }
+        GUIItems.applyBorder(gui, "cyan");
     }
     
     /**
      * Create header item showing island name and type
      */
     private static ItemStack createHeaderItem(PlayerIsland island) {
-        ItemStack item = new ItemStack(getMaterialForType(island.getIslandType()));
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text("🏝 " + island.getIslandName(), NamedTextColor.GOLD, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
@@ -188,8 +194,10 @@ public class IslandInfoGUI {
     }
     
     private static ItemStack createIslandInfoItem(PlayerIsland island) {
-        ItemStack item = new ItemStack(Material.MAP);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text("📍 Basic Information", NamedTextColor.AQUA, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
@@ -219,8 +227,10 @@ public class IslandInfoGUI {
     }
     
     private static ItemStack createStatisticsItem(PlayerIsland island) {
-        ItemStack item = new ItemStack(Material.WRITABLE_BOOK);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         IslandStatistics stats = island.getStatistics();
         
@@ -252,8 +262,10 @@ public class IslandInfoGUI {
     }
     
     private static ItemStack createUpgradesItem(PlayerIsland island) {
-        ItemStack item = new ItemStack(Material.ENCHANTING_TABLE);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text("⚒ Upgrades", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD));
         
@@ -286,8 +298,10 @@ public class IslandInfoGUI {
     }
     
     private static ItemStack createMembersItem(PlayerIsland island) {
-        ItemStack item = new ItemStack(Material.PLAYER_HEAD);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text("👥 Owner & Members", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
@@ -312,8 +326,10 @@ public class IslandInfoGUI {
     }
     
     private static ItemStack createEconomyItem(PlayerIsland island) {
-        ItemStack item = new ItemStack(Material.EMERALD);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text("💰 Economy", NamedTextColor.GREEN, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
@@ -338,8 +354,10 @@ public class IslandInfoGUI {
     }
     
     private static ItemStack createSettingsItem(PlayerIsland island) {
-        ItemStack item = new ItemStack(Material.COMPARATOR);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text("⚙ Settings", NamedTextColor.YELLOW, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
@@ -364,9 +382,10 @@ public class IslandInfoGUI {
     }
     
     private static ItemStack createBackButton() {
-        ItemStack item = new ItemStack(Material.BARRIER);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.displayName(Component.text("❌ Back", NamedTextColor.RED, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
         
@@ -381,16 +400,7 @@ public class IslandInfoGUI {
     }
     
     private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
-        ItemMeta meta = filler.getItemMeta();
-        meta.displayName(Component.empty());
-        filler.setItemMeta(meta);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        GUIItems.fillEmpty(gui);
     }
     
     private static Material getMaterialForType(com.server.islands.data.IslandType type) {

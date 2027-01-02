@@ -5,11 +5,14 @@ import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.data.PlayerIsland;
 import com.server.islands.managers.IslandManager;
 
@@ -24,7 +27,7 @@ public class IslandMenuGUI {
     private static final String GUI_TITLE = "🏝 Island Menu";
     
     public static void open(Player player, IslandManager islandManager) {
-        Inventory gui = Bukkit.createInventory(null, 54, Component.text(GUI_TITLE));
+        Inventory gui = GUIItems.create(GUIType.ISLAND_MENU);
         
         // Get player's island ID (works for both owners and members)
         islandManager.getPlayerIslandId(player.getUniqueId()).thenAccept(islandId -> {
@@ -51,18 +54,19 @@ public class IslandMenuGUI {
     
     private static void populateGUI(Inventory gui, Player player, PlayerIsland island, 
                                     com.server.islands.data.IslandMember.IslandRole role, IslandManager islandManager) {
-        // Island Home (Slot 10)
-        gui.setItem(10, createMenuItem(
+        // Island Home - region: home [3,4,5,12,13,14]
+        ItemStack homeItem = createMenuItem(
             Material.OAK_DOOR,
             "§b§lIsland Home",
             "§7Click to teleport to",
             "§7your island",
             "",
             "§eClick to teleport!"
-        ));
-        
-        // Island Info (Slot 12)
-        gui.setItem(12, createMenuItem(
+        );
+        for (int s : new int[]{3, 4, 5, 12, 13, 14}) gui.setItem(s, homeItem);
+
+        // Island Info - region: info [0,1,9,10]
+        ItemStack infoItem = createMenuItem(
             Material.PAPER,
             "§a§lIsland Information",
             "§7View detailed information",
@@ -72,80 +76,36 @@ public class IslandMenuGUI {
             "§7Size: §e" + island.getCurrentSize() + "x" + island.getCurrentSize(),
             "",
             "§eClick to view details!"
-        ));
-        
-        // Island Upgrade (Slot 14)
-        gui.setItem(14, createMenuItem(
+        );
+        for (int s : new int[]{0, 1, 9, 10}) gui.setItem(s, infoItem);
+
+        // Island Challenges - region: challenges [6,7,8,15,16,17]
+        ItemStack challengesItem = createMenuItem(
+            Material.WRITABLE_BOOK,
+            "§6§lIsland Challenges",
+            "§7Complete challenges to earn",
+            "§bIsland Tokens §7for upgrades!",
+            "",
+            "§710 challenge categories",
+            "§7100s of challenges to complete",
+            "",
+            "§eClick to view challenges!"
+        );
+        for (int s : new int[]{6, 7, 8, 15, 16, 17}) gui.setItem(s, challengesItem);
+
+        // Island Upgrades - region: upgrades [18,19,27,28]
+        ItemStack upgradesItem = createMenuItem(
             Material.EXPERIENCE_BOTTLE,
             "§6§lIsland Upgrades",
             "§7Upgrade your island's",
             "§7size, redstone, and more!",
             "",
             "§eClick to open upgrades!"
-        ));
-        
-        // Island Members (Slot 16)
-        gui.setItem(16, createMenuItem(
-            Material.PLAYER_HEAD,
-            "§d§lIsland Members",
-            "§7Manage your island team",
-            "§7View roles and permissions",
-            "",
-            "§eClick to manage members!"
-        ));
-        
-        // Invite Player (Slot 19) - MOD+
-        if (role != null && role.hasPermission(com.server.islands.data.IslandMember.IslandRole.MOD)) {
-            gui.setItem(19, createMenuItem(
-                Material.WRITABLE_BOOK,
-                "§2§lInvite Player",
-                "§7Invite someone to join",
-                "§7your island",
-                "",
-                "§7Required: §aModerator",
-                "",
-                "§eClick to invite!"
-            ));
-        } else {
-            gui.setItem(19, createMenuItem(
-                Material.GRAY_DYE,
-                "§8§lInvite Player",
-                "§7Invite someone to join",
-                "§7your island",
-                "",
-                "§cRequired: Moderator+",
-                "",
-                "§c✗ Insufficient permissions"
-            ));
-        }
-        
-        // Island Settings (Slot 21) - ADMIN+
-        if (role != null && role.hasPermission(com.server.islands.data.IslandMember.IslandRole.ADMIN)) {
-            gui.setItem(21, createMenuItem(
-                Material.COMPARATOR,
-                "§e§lIsland Settings",
-                "§7Configure island options",
-                "§7and permissions",
-                "",
-                "§7Required: §6Admin",
-                "",
-                "§eClick to configure!"
-            ));
-        } else {
-            gui.setItem(21, createMenuItem(
-                Material.GRAY_DYE,
-                "§8§lIsland Settings",
-                "§7Configure island options",
-                "§7and permissions",
-                "",
-                "§cRequired: Admin+",
-                "",
-                "§c✗ Insufficient permissions"
-            ));
-        }
-        
-        // Island Shop (Slot 22)
-        gui.setItem(22, createMenuItem(
+        );
+        for (int s : new int[]{18, 19, 27, 28}) gui.setItem(s, upgradesItem);
+
+        // Island Shop - region: shop [20,21,29,30]
+        ItemStack shopItem = createMenuItem(
             Material.EMERALD,
             "§b§lIsland Shop",
             "§7Purchase special items",
@@ -154,34 +114,88 @@ public class IslandMenuGUI {
             "§aBalance: §e" + island.getIslandTokens() + " Tokens",
             "",
             "§eClick to browse!"
-        ));
-        
-        // Visit Island (Slot 23)
-        gui.setItem(23, createMenuItem(
+        );
+        for (int s : new int[]{20, 21, 29, 30}) gui.setItem(s, shopItem);
+
+        // Visit Island - region: visit [23,24,32,33]
+        ItemStack visitItem = createMenuItem(
             Material.ENDER_PEARL,
             "§5§lVisit Island",
             "§7Visit another player's",
             "§7island",
             "",
             "§eClick to visit!"
-        ));
-        
-        // Leave Island (Slot 25) - Non-owners only
-        if (role != com.server.islands.data.IslandMember.IslandRole.OWNER) {
-            gui.setItem(25, createMenuItem(
-                Material.BARRIER,
-                "§c§lLeave Island",
-                "§7Leave your current island",
-                "",
-                "§cThis cannot be undone!",
-                "",
-                "§eClick to leave!"
-            ));
-        }
-        
-        // Manage Members (Slot 28) - ADMIN+
+        );
+        for (int s : new int[]{23, 24, 32, 33}) gui.setItem(s, visitItem);
+
+        // Island Settings - region: settings [25,26,34,35] - ADMIN+
         if (role != null && role.hasPermission(com.server.islands.data.IslandMember.IslandRole.ADMIN)) {
-            gui.setItem(28, createMenuItem(
+            ItemStack settingsItem = createMenuItem(
+                Material.COMPARATOR,
+                "§e§lIsland Settings",
+                "§7Configure island options",
+                "§7and permissions",
+                "",
+                "§7Required: §6Admin",
+                "",
+                "§eClick to configure!"
+            );
+            for (int s : new int[]{25, 26, 34, 35}) gui.setItem(s, settingsItem);
+        } else {
+            ItemStack settingsItem = createMenuItem(
+                Material.GRAY_DYE,
+                "§8§lIsland Settings",
+                "§7Configure island options",
+                "§7and permissions",
+                "",
+                "§cRequired: Admin+",
+                "",
+                "§c✗ Insufficient permissions"
+            );
+            for (int s : new int[]{25, 26, 34, 35}) gui.setItem(s, settingsItem);
+        }
+
+        // Island Members - region: members [36,37,45,46]
+        ItemStack membersItem = createMenuItem(
+            Material.PLAYER_HEAD,
+            "§d§lIsland Members",
+            "§7Manage your island team",
+            "§7View roles and permissions",
+            "",
+            "§eClick to manage members!"
+        );
+        for (int s : new int[]{36, 37, 45, 46}) gui.setItem(s, membersItem);
+
+        // Invite Player - region: invite [38,39,47,48] - MOD+
+        if (role != null && role.hasPermission(com.server.islands.data.IslandMember.IslandRole.MOD)) {
+            ItemStack inviteItem = createMenuItem(
+                Material.WRITABLE_BOOK,
+                "§2§lInvite Player",
+                "§7Invite someone to join",
+                "§7your island",
+                "",
+                "§7Required: §aModerator",
+                "",
+                "§eClick to invite!"
+            );
+            for (int s : new int[]{38, 39, 47, 48}) gui.setItem(s, inviteItem);
+        } else {
+            ItemStack inviteItem = createMenuItem(
+                Material.GRAY_DYE,
+                "§8§lInvite Player",
+                "§7Invite someone to join",
+                "§7your island",
+                "",
+                "§cRequired: Moderator+",
+                "",
+                "§c✗ Insufficient permissions"
+            );
+            for (int s : new int[]{38, 39, 47, 48}) gui.setItem(s, inviteItem);
+        }
+
+        // Manage Roles - region: roles [41,42,50,51] - ADMIN+
+        if (role != null && role.hasPermission(com.server.islands.data.IslandMember.IslandRole.ADMIN)) {
+            ItemStack rolesItem = createMenuItem(
                 Material.NAME_TAG,
                 "§3§lManage Roles",
                 "§7Promote, demote, or kick",
@@ -190,9 +204,10 @@ public class IslandMenuGUI {
                 "§7Required: §6Admin",
                 "",
                 "§eClick to manage!"
-            ));
+            );
+            for (int s : new int[]{41, 42, 50, 51}) gui.setItem(s, rolesItem);
         } else {
-            gui.setItem(28, createMenuItem(
+            ItemStack rolesItem = createMenuItem(
                 Material.GRAY_DYE,
                 "§8§lManage Roles",
                 "§7Promote, demote, or kick",
@@ -201,12 +216,13 @@ public class IslandMenuGUI {
                 "§cRequired: Admin+",
                 "",
                 "§c✗ Insufficient permissions"
-            ));
+            );
+            for (int s : new int[]{41, 42, 50, 51}) gui.setItem(s, rolesItem);
         }
-        
-        // Transfer Ownership (Slot 30) - OWNER only
+
+        // Transfer Ownership - region: transfer [43] - OWNER only
         if (role == com.server.islands.data.IslandMember.IslandRole.OWNER) {
-            gui.setItem(30, createMenuItem(
+            gui.setItem(43, createMenuItem(
                 Material.GOLDEN_APPLE,
                 "§6§lTransfer Ownership",
                 "§7Transfer island ownership",
@@ -217,10 +233,33 @@ public class IslandMenuGUI {
                 "§eClick to transfer!"
             ));
         }
-        
-        // Delete Island (Slot 32) - OWNER only
+
+        // Leave Island - region: leave [44] - Non-owners only
+        if (role != com.server.islands.data.IslandMember.IslandRole.OWNER) {
+            gui.setItem(44, createMenuItem(
+                Material.BARRIER,
+                "§c§lLeave Island",
+                "§7Leave your current island",
+                "",
+                "§cThis cannot be undone!",
+                "",
+                "§eClick to leave!"
+            ));
+        }
+
+        // Help - region: help [52]
+        gui.setItem(52, createMenuItem(
+            Material.BOOK,
+            "§f§lIsland Help",
+            "§7View all island commands",
+            "§7and their usage",
+            "",
+            "§eClick for help!"
+        ));
+
+        // Delete Island - region: delete [53] - OWNER only
         if (role == com.server.islands.data.IslandMember.IslandRole.OWNER) {
-            gui.setItem(32, createMenuItem(
+            gui.setItem(53, createMenuItem(
                 Material.TNT,
                 "§4§lDelete Island",
                 "§7Permanently delete your island",
@@ -231,33 +270,10 @@ public class IslandMenuGUI {
                 "§eClick to delete!"
             ));
         }
-        
-        // Island Challenges (Slot 34)
-        gui.setItem(34, createMenuItem(
-            Material.WRITABLE_BOOK,
-            "§6§lIsland Challenges",
-            "§7Complete challenges to earn",
-            "§bIsland Tokens §7for upgrades!",
-            "",
-            "§710 challenge categories",
-            "§7100s of challenges to complete",
-            "",
-            "§eClick to view challenges!"
-        ));
-        
-        // Help/Info (Slot 49)
-        gui.setItem(49, createMenuItem(
-            Material.BOOK,
-            "§f§lIsland Help",
-            "§7View all island commands",
-            "§7and their usage",
-            "",
-            "§eClick for help!"
-        ));
-        
-        // Your Role (Slot 4)
+
+        // Your Role - region: your_role [31]
         if (role != null) {
-            gui.setItem(4, createMenuItem(
+            gui.setItem(31, createMenuItem(
                 Material.DIAMOND,
                 "§b§lYour Role",
                 "§7Current Role: " + getRoleColor(role) + role.getDisplayName(),
@@ -268,48 +284,23 @@ public class IslandMenuGUI {
         }
         
         // Decoration
-        ItemStack decoration = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta decorMeta = decoration.getItemMeta();
-        decorMeta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        decoration.setItemMeta(decorMeta);
-        
-        ItemStack borderDecoration = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
-        ItemMeta borderMeta = borderDecoration.getItemMeta();
-        borderMeta.displayName(Component.text(" ").decoration(TextDecoration.ITALIC, false));
-        borderDecoration.setItemMeta(borderMeta);
-        
-        // Fill border with cyan glass panes (top and bottom rows)
-        for (int i = 0; i < 9; i++) {
-            if (gui.getItem(i) == null) gui.setItem(i, borderDecoration);
-            if (gui.getItem(45 + i) == null) gui.setItem(45 + i, borderDecoration);
-        }
-        
-        // Fill side borders (left and right columns)
-        for (int i = 1; i < 5; i++) {
-            if (gui.getItem(i * 9) == null) gui.setItem(i * 9, borderDecoration); // Left side
-            if (gui.getItem(i * 9 + 8) == null) gui.setItem(i * 9 + 8, borderDecoration); // Right side
-        }
-        
-        // Fill empty slots with black decoration
-        for (int i = 9; i < 45; i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, decoration);
-            }
-        }
+        GUIItems.applyBorder(gui, "cyan");
+        GUIItems.fillEmpty(gui);
     }
     
     private static ItemStack createMenuItem(Material material, String name, String... lore) {
-        ItemStack item = new ItemStack(material);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.displayName(Component.text(name).decoration(TextDecoration.ITALIC, false));
-        
+
         List<Component> loreList = new ArrayList<>();
         for (String line : lore) {
             loreList.add(Component.text(line).decoration(TextDecoration.ITALIC, false));
         }
         meta.lore(loreList);
-        
+
         item.setItemMeta(meta);
         return item;
     }

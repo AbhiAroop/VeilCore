@@ -160,7 +160,7 @@ public class NPCDamageListener implements Listener {
         double playerDamage = getDamageFromPlayer(player);
         
         // CRITICAL FIX: Apply attack charge scaling to damage
-        float attackCharge = player.getAttackCooldown();
+        float attackCharge = plugin.getStatScanManager().getAttackCharge(event, player);
         
         // Apply the same damage scaling formula as in CombatListener
         double scaledDamage;

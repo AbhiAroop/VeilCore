@@ -14,6 +14,8 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import com.server.Main;
 import com.server.cosmetics.CosmeticManager;
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
 import com.server.profiles.gui.ProfileGUI;
@@ -51,7 +53,7 @@ public class PlayerListener implements Listener {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (player.isOnline() && !player.isDead()
                     && ProfileManager.getInstance().getActiveProfile(player.getUniqueId()) == null
-                    && !ProfileGUI.PROFILE_SELECTION_TITLE.equals(player.getOpenInventory().getTitle())) {
+                    && !GUIHolder.isType(player.getOpenInventory().getTopInventory(), GUIType.PROFILE_SELECTION)) {
                 ProfileGUI.openProfileSelector(player);
             }
         });
@@ -60,7 +62,7 @@ public class PlayerListener implements Listener {
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (event.getPlayer() instanceof Player player
-                && ProfileGUI.PROFILE_SELECTION_TITLE.equals(event.getView().getTitle())) promptIfMissing(player);
+                && GUIHolder.isType(event.getInventory(), GUIType.PROFILE_SELECTION)) promptIfMissing(player);
     }
 
     /**

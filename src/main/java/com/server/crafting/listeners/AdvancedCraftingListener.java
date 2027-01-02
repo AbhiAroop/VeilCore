@@ -18,6 +18,8 @@ import com.server.Main;
 import com.server.crafting.gui.AdvancedCraftingGUI;
 import com.server.crafting.gui.CustomCraftingGUI;
 import com.server.crafting.manager.CustomCraftingManager;
+import com.server.gui.GUIHolder;
+import com.server.gui.GUIHolder.GUIType;
 
 /**
  * Listener for advanced 4x4 crafting table interactions
@@ -38,7 +40,7 @@ public class AdvancedCraftingListener implements Listener {
         Inventory inventory = event.getInventory();
         
         // Check if this is our advanced crafting GUI
-        if (!AdvancedCraftingGUI.GUI_TITLE.equals(event.getView().getTitle())) {
+        if (!GUIHolder.isType(event.getInventory(), GUIType.ADVANCED_CRAFTING)) {
             return;
         }
         
@@ -88,7 +90,8 @@ public class AdvancedCraftingListener implements Listener {
             event.setCancelled(true);
             
             ItemStack outputItem = inventory.getItem(slot);
-            if (outputItem == null || outputItem.getType() == Material.BARRIER) {
+            if (outputItem == null || outputItem.getType() == Material.AIR ||
+                (outputItem.hasItemMeta() && outputItem.getItemMeta().getDisplayName().contains("No Recipe"))) {
                 return; // No valid recipe result
             }
             
@@ -291,7 +294,7 @@ public class AdvancedCraftingListener implements Listener {
         Inventory inventory = event.getInventory();
         
         // Check if this is our advanced crafting GUI
-        if (!AdvancedCraftingGUI.GUI_TITLE.equals(event.getView().getTitle())) {
+        if (!GUIHolder.isType(event.getInventory(), GUIType.ADVANCED_CRAFTING)) {
             return;
         }
         
@@ -317,7 +320,7 @@ public class AdvancedCraftingListener implements Listener {
         Inventory inventory = event.getInventory();
         
         // Check if this is our advanced crafting GUI
-        if (!AdvancedCraftingGUI.GUI_TITLE.equals(event.getView().getTitle())) {
+        if (!GUIHolder.isType(event.getInventory(), GUIType.ADVANCED_CRAFTING)) {
             return;
         }
         

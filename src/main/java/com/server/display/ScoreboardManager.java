@@ -3,308 +3,349 @@ package com.server.display;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Boss;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.Score;
 import org.bukkit.scoreboard.Scoreboard;
 
 import com.server.Main;
-import com.server.nametags.NametagManager;
+import com.server.display.sidebar.ActivityTracker;
+import com.server.display.sidebar.SidebarBoards;
+import com.server.display.sidebar.SidebarBoards.Board;
+import com.server.display.sidebar.SidebarBoards.Stat;
+import com.server.display.sidebar.SidebarGlint;
+import com.server.display.sidebar.SidebarTheme;
+import com.server.entities.CustomMobStats;
+import com.server.entities.MobType;
+import com.server.islands.data.IslandMember.IslandRole;
 import com.server.islands.data.PlayerIsland;
 import com.server.islands.managers.IslandManager;
+import com.server.nametags.NametagManager;
 import com.server.profiles.PlayerProfile;
 import com.server.profiles.ProfileManager;
+import com.server.profiles.skills.core.Skill;
+import com.server.profiles.skills.core.SkillRegistry;
+import com.server.profiles.skills.core.SkillType;
+import com.server.profiles.skills.core.SubskillType;
+import com.server.profiles.skills.data.PlayerSkillData;
+import com.server.profiles.skills.data.SkillLevel;
+import com.server.profiles.skills.skills.fishing.minigame.FishingSession;
+import com.server.profiles.skills.skills.fishing.minigame.FishingSessionManager;
+import com.server.profiles.stats.PlayerStats;
+import com.server.util.BedrockPlayerUtil;
 import com.server.utils.CurrencyFormatter;
 
+import io.papermc.paper.scoreboard.numbers.NumberFormat;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+
+/**
+ * Picks the sidebar that fits what a player is doing and keeps it up to date.
+ *
+ * <p>Each player keeps one scoreboard for the whole session and only rows that changed are sent. Players without the
+ * resource pack, and everybody on Bedrock, get the plain text board.
+ */
 public class ScoreboardManager {
-    
+    private static final int TICK = 2;
+    private static final int REFRESH_EVERY = 10;   // ticks between data updates
+    private static final int GLINT_EVERY = 120;    // ticks between two light sweeps
+
+    private static final class View {
+        final Scoreboard board = Bukkit.getScoreboardManager().getNewScoreboard();
+        final Objective objective = board.registerNewObjective("sidebar", Criteria.DUMMY, Component.empty());
+        final Component[] shown = new Component[SidebarBoards.ROWS];
+        Component title = Component.empty();
+        SidebarTheme theme;      // null while the text board is up
+        Component firstRow;
+
+        View() {
+            objective.numberFormat(NumberFormat.blank());
+            objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+        }
+
+        void title(Component next) {
+            if (next.equals(title)) return;
+            title = next;
+            objective.displayName(next);
+        }
+
+        void row(int index, Component next) {
+            if (next.equals(shown[index])) return;
+            Score score = objective.getScore("row" + index);
+            if (shown[index] == null) score.setScore(SidebarBoards.ROWS - index);
+            score.customName(next);
+            shown[index] = next;
+        }
+
+        void clearFrom(int index) {
+            for (int i = index; i < shown.length; i++) {
+                if (shown[i] != null) board.resetScores("row" + i);
+                shown[i] = null;
+            }
+        }
+    }
+
     private final Main plugin;
     private final IslandManager islandManager;
-    private final Map<UUID, BukkitTask> playerScoreboardTasks = new HashMap<>();
-    private static final int UPDATE_INTERVAL = 20; // Ticks (1 second)
-    
-    // For animated title
-    private final String baseTitle = "MMO Server";
-    private final String islandTitle = "Island";
-    private final List<String> titleFrames = new ArrayList<>();
-    private final List<String> islandTitleFrames = new ArrayList<>();
-    private int currentTitleFrame = 0;
-    
-    // For empty lines (to create spacing)
-    private final String[] spacers = {
-        "", "§1", "§2", "§3", "§4", "§5", "§6", "§7", "§8", "§9", "§a", "§b", "§c", "§d", "§e", "§f"
-    };
-    
-    private BukkitTask titleAnimationTask;
-    
+    private final ActivityTracker activity = new ActivityTracker();
+    private final Map<UUID, View> views = new HashMap<>();
+    private BukkitTask task;
+    private int ticks;
+
     public ScoreboardManager(Main plugin, IslandManager islandManager) {
         this.plugin = plugin;
         this.islandManager = islandManager;
-        initializeTitleAnimation();
-        startTitleAnimation();
+        // The island database finishes loading on its own thread; scoreboards belong on the main one.
+        Bukkit.getScheduler().runTask(plugin, () -> plugin.getServer().getPluginManager().registerEvents(activity, plugin));
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 10, TICK);
     }
-    
-    private void initializeTitleAnimation() {
-        // Generate colorful title animation frames for main server
-        String[] colors = {"§c", "§6", "§e", "§a", "§b", "§9", "§d"};
-        
-        // Main title frames
-        titleFrames.add("§6§l" + baseTitle);
-        titleFrames.add("§e§l" + baseTitle);
-        titleFrames.add("§f§l" + baseTitle);
-        
-        for (int i = 0; i < colors.length; i++) {
-            StringBuilder title = new StringBuilder();
-            for (int j = 0; j < baseTitle.length(); j++) {
-                int colorIndex = (i + j) % colors.length;
-                title.append(colors[colorIndex]).append("§l").append(baseTitle.charAt(j));
-            }
-            titleFrames.add(title.toString());
+
+    private void tick() {
+        ticks += TICK;
+        int glint = ticks % GLINT_EVERY / TICK;
+        boolean refresh = ticks % REFRESH_EVERY == 0;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (refresh) updatePlayerScoreboard(player);
+            View view = views.get(player.getUniqueId());
+            if (view != null && view.theme != null && glint <= SidebarGlint.FRAMES) showFirstRow(view, glint);
         }
-        
-        titleFrames.add("§6§l" + baseTitle);
-        titleFrames.add("§e§l" + baseTitle);
-        titleFrames.add("§f§l" + baseTitle);
-        titleFrames.add("§e§l" + baseTitle);
-        
-        // Island title frames (aqua/green theme)
-        String[] islandColors = {"§b", "§3", "§a", "§2"};
-        
-        islandTitleFrames.add("§b§l" + islandTitle);
-        islandTitleFrames.add("§3§l" + islandTitle);
-        islandTitleFrames.add("§a§l" + islandTitle);
-        
-        for (int i = 0; i < islandColors.length; i++) {
-            StringBuilder title = new StringBuilder();
-            for (int j = 0; j < islandTitle.length(); j++) {
-                int colorIndex = (i + j) % islandColors.length;
-                title.append(islandColors[colorIndex]).append("§l").append(islandTitle.charAt(j));
-            }
-            islandTitleFrames.add(title.toString());
-        }
-        
-        islandTitleFrames.add("§b§l" + islandTitle);
-        islandTitleFrames.add("§3§l" + islandTitle);
-        islandTitleFrames.add("§a§l" + islandTitle);
-        islandTitleFrames.add("§2§l" + islandTitle);
     }
-    
-    private void startTitleAnimation() {
-        if (titleAnimationTask != null) {
-            titleAnimationTask.cancel();
-        }
-        
-        titleAnimationTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                currentTitleFrame = (currentTitleFrame + 1) % titleFrames.size();
-                // Update all player scoreboards with new title
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    updatePlayerScoreboard(player);
-                }
-            }
-        }.runTaskTimer(plugin, 10, 10); // Change frame every half second
-    }
-    
+
     public void cleanup() {
-        if (titleAnimationTask != null) {
-            titleAnimationTask.cancel();
-            titleAnimationTask = null;
-        }
-        
-        // Cancel all player scoreboard tasks
-        for (BukkitTask task : playerScoreboardTasks.values()) {
-            task.cancel();
-        }
-        playerScoreboardTasks.clear();
+        if (task != null) task.cancel();
+        task = null;
+        views.clear();
     }
-    
+
     public void startTracking(Player player) {
-        stopTracking(player); // Stop any existing tracking first
-        
-        // Create initial scoreboard
         updatePlayerScoreboard(player);
-        
-        // Schedule regular updates
-        BukkitTask task = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (player.isOnline()) {
-                    updatePlayerScoreboard(player);
-                } else {
-                    this.cancel();
-                    playerScoreboardTasks.remove(player.getUniqueId());
-                }
-            }
-        }.runTaskTimer(plugin, UPDATE_INTERVAL, UPDATE_INTERVAL);
-        
-        // Store the task reference
-        playerScoreboardTasks.put(player.getUniqueId(), task);
     }
-    
+
     public void stopTracking(Player player) {
-        BukkitTask existingTask = playerScoreboardTasks.remove(player.getUniqueId());
-        if (existingTask != null) {
-            existingTask.cancel();
-        }
+        views.remove(player.getUniqueId());
     }
-    
-    private String formatLargeNumber(long number) {
-        if (number >= 1_000_000_000) {
-            return String.format("%.1fB", number / 1_000_000_000.0);
-        } else if (number >= 1_000_000) {
-            return String.format("%.1fM", number / 1_000_000.0);
-        } else if (number >= 1_000) {
-            return String.format("%.1fK", number / 1_000.0);
-        } else {
-            return String.valueOf(number);
-        }
-    }
-    
+
     /**
      * Updates the scoreboard for a player.
      * Public method to allow external triggers (e.g., world change events).
      */
     public void updatePlayerScoreboard(Player player) {
-        // Get Bukkit's scoreboard manager
-        org.bukkit.scoreboard.ScoreboardManager bukkitManager = Bukkit.getScoreboardManager();
-        if (bukkitManager == null) return;
-        
-        // Get player profile
-        Integer activeSlot = ProfileManager.getInstance().getActiveProfile(player.getUniqueId());
-        if (activeSlot == null) return;
-        
-        PlayerProfile profile = ProfileManager.getInstance().getProfiles(player.getUniqueId())[activeSlot];
-        if (profile == null) return;
-        
-        // Check if player is on an island world (detect by world name pattern)
-        String worldName = player.getWorld().getName();
-        boolean isOnIsland = worldName.startsWith("island_");
-        
-        if (isOnIsland) {
-            // Try to find the island by world name
-            UUID islandId = findIslandIdByWorldName(worldName);
-            if (islandId != null) {
-                // Display island scoreboard
-                updateIslandScoreboard(player, profile, islandId, bukkitManager);
-            } else {
-                // Island not found in cache, display default
-                updateDefaultScoreboard(player, profile, bukkitManager);
+        PlayerProfile profile = ProfileManager.getInstance().getActivePlayerProfile(player.getUniqueId());
+        if (profile == null || !player.isOnline()) return;
+
+        View view = views.get(player.getUniqueId());
+        if (view == null) {
+            view = new View();
+            views.put(player.getUniqueId(), view);
+        }
+        if (player.hasResourcePack() && !BedrockPlayerUtil.isBedrockPlayer(player)) {
+            Board board = choose(player, profile);
+            view.theme = board.theme();
+            view.firstRow = board.rows().getFirst();
+            view.title(board.title());
+            showFirstRow(view, ticks % GLINT_EVERY / TICK);
+            for (int i = 1; i < board.rows().size(); i++) view.row(i, board.rows().get(i));
+        } else {
+            view.theme = null;
+            showText(view, player, profile);
+        }
+        if (player.getScoreboard() != view.board) {
+            NametagManager.getInstance().applyTo(view.board);
+            player.setScoreboard(view.board);
+        }
+    }
+
+    private void showFirstRow(View view, int frame) {
+        view.row(0, frame < SidebarGlint.FRAMES ? SidebarGlint.over(view.theme, frame, view.firstRow) : view.firstRow);
+    }
+
+    // ==================== Choosing a board ====================
+
+    /** A fight wins over a skill, a skill over the island, and the hub board is there for everything else. */
+    private Board choose(Player player, PlayerProfile profile) {
+        ActivityTracker.Fight fight = activity.fight(player);
+        if (fight != null) return fightBoard(player, profile, fight);
+        if (FishingSessionManager.getInstance().hasActiveSession(player)) return skillBoard(player, profile, SkillType.FISHING);
+        ActivityTracker.Run run = activity.run(player, profile);
+        if (run != null) return skillBoard(player, profile, run.type);
+        PlayerIsland island = currentIsland(player);
+        return island != null ? islandBoard(player, profile, island) : hubBoard(player, profile);
+    }
+
+    private PlayerIsland currentIsland(Player player) {
+        String world = player.getWorld().getName();
+        return world.startsWith("island_") ? islandManager.getCache().getIslandByWorld(world) : null;
+    }
+
+    private Board hubBoard(Player player, PlayerProfile profile) {
+        return SidebarBoards.hub(new SidebarBoards.Hub(profile.getName(), profile.getProfileLevel(), profile.getProfileCurrentXp(),
+                profile.getXpForNextProfileLevel(), vitals(player, profile), profile.getUnits(), profile.getPremiumUnits(),
+                profile.getEssence(), profile.getBits(), Bukkit.getOnlinePlayers().size(), profile.getTotalPlaytimeMillis()));
+    }
+
+    private Board islandBoard(Player player, PlayerProfile profile, PlayerIsland island) {
+        SidebarTheme theme = switch (island.getIslandType()) {
+            case SKY -> SidebarTheme.ISLAND_SKY;
+            case OCEAN -> SidebarTheme.ISLAND_OCEAN;
+            case FOREST -> SidebarTheme.ISLAND_FOREST;
+        };
+        IslandRole role = islandManager.getCachedMemberRole(island, player.getUniqueId());
+        return SidebarBoards.island(new SidebarBoards.Island(theme, island.getIslandName(), island.getIslandLevel(),
+                (role == null ? IslandRole.VISITOR : role).getDisplayName(), island.getIslandValue(), island.getIslandTokens(),
+                player.getWorld().getPlayers().size(), island.getCurrentPlayerLimit(), island.getCurrentSize(),
+                island.getCurrentRedstoneLimit(), island.getCropGrowthLevel(), island.isVisitorsEnabled(),
+                vitals(player, profile), profile.getUnits()));
+    }
+
+    private Board skillBoard(Player player, PlayerProfile profile, SkillType type) {
+        PlayerSkillData skills = profile.getSkillData();
+        PlayerStats stats = profile.getStats();
+        Stat tokens = Stat.of("TOKENS", "Skill tokens", String.valueOf(profile.getSkillTreeData().getTokenCount(type.getId())));
+        Stat depth = Stat.of("DEPTH", "Height", "Y " + player.getLocation().getBlockY());
+
+        SidebarTheme theme;
+        String heading = "Subskills";
+        List<Stat> first = new ArrayList<>(), second = new ArrayList<>();
+        switch (type) {
+            case MINING -> {
+                theme = SidebarTheme.MINING;
+                first.add(subskill("ORE", skills, SubskillType.ORE_EXTRACTION));
+                first.add(subskill("GEM", skills, SubskillType.GEM_CARVING));
+                second.add(Stat.of("FORTUNE", "Fortune", SidebarBoards.decimal(stats.getMiningFortune())));
+                second.add(Stat.of("SPEED", "Mining speed", multiplier(stats.getMiningSpeed())));
+                second.add(tokens);
+                second.add(depth);
             }
-        } else {
-            // Display default scoreboard
-            updateDefaultScoreboard(player, profile, bukkitManager);
+            case FARMING -> {
+                theme = SidebarTheme.FARMING;
+                first.add(subskill("WHEAT", skills, SubskillType.HARVESTING));
+                first.add(subskill("SPROUT", skills, SubskillType.CULTIVATING));
+                first.add(subskill("BOTANY", skills, SubskillType.BOTANY));
+                second.add(Stat.of("FORTUNE", "Fortune", SidebarBoards.decimal(stats.getFarmingFortune())));
+                second.add(Stat.of("SPEED", "Farming speed", multiplier(stats.getFarmingSpeed())));
+                second.add(tokens);
+            }
+            case FISHING -> {
+                theme = SidebarTheme.FISHING;
+                heading = "Tackle";
+                FishingSession session = FishingSessionManager.getInstance().getSession(player);
+                first.add(subskill("ROD", skills, SubskillType.ROD_FISHING));
+                first.add(Stat.of("BAIT", "Bait", session == null || session.getBait() == null ? "None"
+                        : session.getBait().getDisplayName().replace(" Bait", "")));
+                first.add(Stat.of("LURE", "Lure", String.valueOf(stats.getLurePotency())));
+                second.add(Stat.of("FORTUNE", "Fortune", SidebarBoards.decimal(stats.getFishingFortune())));
+                second.add(Stat.of("TREASURE", "Treasure", SidebarBoards.percent(stats.getTreasureSense())));
+                second.add(Stat.of("MONSTER", "Sea monster", SidebarBoards.percent(stats.getSeaMonsterAffinity())));
+            }
+            default -> {
+                theme = SidebarTheme.EXCAVATING;
+                heading = "Dig site";
+                first.add(depth);
+                first.add(Stat.of("BIOME", "Biome", title(player.getLocation().getBlock().getBiome().getKey().getKey())));
+                second.add(Stat.of("LUCK", "Luck", String.valueOf(stats.getLuck())));
+                second.add(Stat.of("SHOVEL", "Total XP", SidebarBoards.whole(skills.getSkillLevel(type).getTotalXp())));
+                second.add(tokens);
+            }
         }
+
+        SkillLevel level = skills.getSkillLevel(type);
+        Skill skill = SkillRegistry.getInstance().getSkill(type);
+        double needed = skill == null || level.getLevel() >= skill.getMaxLevel() ? 0 : skill.getXpForLevel(level.getLevel() + 1);
+        ActivityTracker.Run run = activity.run(player, profile);
+        boolean sameRun = run != null && run.type == type;
+        return SidebarBoards.skill(new SidebarBoards.Skill(theme, level.getLevel(), level.getCurrentXp(), needed, heading, first,
+                "Stats", second, sameRun ? run.gained() : 0, sameRun ? run.duration() : 0));
     }
-    
-    /**
-     * Finds an island ID by matching the world name.
-     * Checks all cached islands for a matching world name.
-     */
-    private UUID findIslandIdByWorldName(String worldName) {
-        PlayerIsland island = islandManager.getCache().getIslandByWorld(worldName);
-        return island == null ? null : island.getIslandId();
+
+    private Board fightBoard(Player player, PlayerProfile profile, ActivityTracker.Fight fight) {
+        LivingEntity target = fight.target;
+        CustomMobStats mob = plugin.getCustomEntityManager().getMobStats(target);
+        PlayerStats stats = profile.getStats();
+        MobType rank = mob == null ? null : mob.getMobType();
+        boolean boss = rank == MobType.BOSS || rank == MobType.MINIBOSS || target instanceof Boss;
+        String rankName = rank == null ? target instanceof Player ? "Player" : boss ? "Boss" : "Mob" : title(rank.name());
+        String name = mob != null ? mob.getName() : target instanceof Player other ? other.getName() : title(target.getType().getKey().getKey());
+        double max = mob != null ? mob.getMaxHealth() : maxHealth(target);
+        return SidebarBoards.fight(new SidebarBoards.Fight(boss, name, mob == null ? 0 : mob.getLevel(), rankName,
+                target.isDead() ? 0 : Math.min(max, target.getHealth()), max, vitals(player, profile),
+                stats.getPhysicalDamage(), stats.getMagicDamage(), stats.getCriticalChance(), stats.getCriticalDamage(),
+                stats.getArmor(), fight.dealt(), fight.duration()));
     }
-    
-    private void updateDefaultScoreboard(Player player, PlayerProfile profile, org.bukkit.scoreboard.ScoreboardManager bukkitManager) {
-        // Create a new scoreboard
-        Scoreboard board = bukkitManager.getNewScoreboard();
-        
-        // Create an objective
-        Objective objective = board.registerNewObjective("mmoStats", "dummy", titleFrames.get(currentTitleFrame));
-        objective.setDisplaySlot(DisplaySlot.SIDEBAR);
-        
-        // Add entries to the scoreboard (in reverse order for correct display)
-        int scoreValue = 15;
-        
-        // Footer
-        objective.getScore("§7§ostore.mmo.com").setScore(scoreValue--);
-        objective.getScore(spacers[1]).setScore(scoreValue--);
-        
-        // Currencies section
-        objective.getScore("§6§l┃ §e§lCurrencies §6§l┃").setScore(scoreValue--);
-        objective.getScore(spacers[2]).setScore(scoreValue--);
-        
-        objective.getScore("  §e⛃ §fUnits: §e" + CurrencyFormatter.formatUnits(profile.getUnits())).setScore(scoreValue--);
-        objective.getScore("  §d◆ §fPremium: §d" + CurrencyFormatter.formatPremiumUnits(profile.getPremiumUnits())).setScore(scoreValue--);
-        objective.getScore("  §b✦ §fEssence: §b" + CurrencyFormatter.formatEssence(profile.getEssence())).setScore(scoreValue--);
-        objective.getScore("  §a❖ §fBits: §a" + CurrencyFormatter.formatBits(profile.getBits())).setScore(scoreValue--);
-        
-        objective.getScore(spacers[3]).setScore(scoreValue--);
-        
-        // Player info section
-        objective.getScore("§6§l┃ §e§lPlayer Info §6§l┃").setScore(scoreValue--);
-        objective.getScore(spacers[4]).setScore(scoreValue--);
-        
-        objective.getScore("  §6★ §fLevel: §e" + profile.getProfileLevel()).setScore(scoreValue--);
-        objective.getScore("  §c❤ §fHealth: §c" + String.format("%.1f", player.getHealth()) + " §7/ §c" + String.format("%.1f", player.getMaxHealth())).setScore(scoreValue--);
-        
-        objective.getScore(spacers[5]).setScore(scoreValue--);
-        
-        // Header
-        objective.getScore("§6§l━━━━━━━━━━━━━━━").setScore(scoreValue);
-        
-        // Apply the scoreboard to the player
-        NametagManager.getInstance().applyTo(board);
-        player.setScoreboard(board);
+
+    private static SidebarBoards.Vitals vitals(Player player, PlayerProfile profile) {
+        PlayerStats stats = profile.getStats();
+        return new SidebarBoards.Vitals(player.getHealth(), maxHealth(player), stats.getMana(), stats.getTotalMana());
     }
-    
-    private void updateIslandScoreboard(Player player, PlayerProfile profile, UUID islandId, org.bukkit.scoreboard.ScoreboardManager bukkitManager) {
-        // Create a new scoreboard
-        Scoreboard board = bukkitManager.getNewScoreboard();
-        
-        // Create an objective with island title (use modulo to ensure index is within bounds)
-        int islandFrameIndex = currentTitleFrame % islandTitleFrames.size();
-        Objective objective = board.registerNewObjective("islandStats", "dummy", islandTitleFrames.get(islandFrameIndex));
-        objective.setDisplaySlot(DisplaySlot.SIDEBAR);
-        
-        // Get island data
-        PlayerIsland island = islandManager.getCache().getIsland(islandId);
-        
-        int scoreValue = 15;
-        
-        // Footer
-        objective.getScore("§8§ostore.mmo.com").setScore(scoreValue--);
-        objective.getScore(spacers[1]).setScore(scoreValue--);
-        
-        // Player info (condensed) - Using yellow/gold instead of cyan
-        objective.getScore("§e§l┃ §6§lPlayer §e§l┃").setScore(scoreValue--);
-        objective.getScore(spacers[2]).setScore(scoreValue--);
-        objective.getScore("  §6★ §f" + profile.getProfileLevel()).setScore(scoreValue--);
-        objective.getScore("  §c❤ §f" + String.format("%.0f", player.getHealth()) + "§8/§f" + String.format("%.0f", player.getMaxHealth())).setScore(scoreValue--);
-        
-        objective.getScore(spacers[3]).setScore(scoreValue--);
-        
-        if (island != null) {
-            // Island info section - Using green/lime colors for better visibility
-            objective.getScore("§a§l┃ §2§lIsland §a§l┃").setScore(scoreValue--);
-            objective.getScore(spacers[4]).setScore(scoreValue--);
-            
-            objective.getScore("  §f§l" + island.getIslandName()).setScore(scoreValue--);
-            objective.getScore("  §7Type: §f" + island.getIslandType().toString()).setScore(scoreValue--);
-            objective.getScore("  §a⬆ §fLv: §2" + island.getIslandLevel()).setScore(scoreValue--);
-            objective.getScore("  §e⛃ §fVal: §6" + formatLargeNumber(island.getIslandValue())).setScore(scoreValue--);
-            objective.getScore("  §d◈ §fTokens: §5" + island.getIslandTokens()).setScore(scoreValue--);
-        } else {
-            // Fallback if island data not available
-            objective.getScore("§a§l┃ §2§lIsland §a§l┃").setScore(scoreValue--);
-            objective.getScore(spacers[4]).setScore(scoreValue--);
-            objective.getScore("  §7Loading...").setScore(scoreValue--);
+
+    private static double maxHealth(LivingEntity entity) {
+        AttributeInstance attribute = entity.getAttribute(Attribute.MAX_HEALTH);
+        return attribute == null ? entity.getHealth() : attribute.getValue();
+    }
+
+    private static Stat subskill(String icon, PlayerSkillData skills, SubskillType type) {
+        return Stat.of(icon, type.getDisplayName(), String.valueOf(skills.getSkillLevel(type).getLevel()));
+    }
+
+    private static String multiplier(double value) {
+        return String.format(Locale.ROOT, "%.2fx", value);
+    }
+
+    /** cave_spider becomes Cave Spider. */
+    private static String title(String key) {
+        StringBuilder name = new StringBuilder();
+        for (String word : key.toLowerCase(Locale.ROOT).split("_")) {
+            if (word.isEmpty()) continue;
+            if (!name.isEmpty()) name.append(' ');
+            name.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
         }
-        
-        objective.getScore(spacers[5]).setScore(scoreValue--);
-        
-        // Header - Using gold instead of cyan
-        objective.getScore("§6§l━━━━━━━━━━━━━━━").setScore(scoreValue);
-        
-        // Apply the scoreboard to the player
-        NametagManager.getInstance().applyTo(board);
-        player.setScoreboard(board);
+        return name.toString();
+    }
+
+    // ==================== Plain text board ====================
+
+    private void showText(View view, Player player, PlayerProfile profile) {
+        PlayerIsland island = currentIsland(player);
+        List<String> lines = new ArrayList<>();
+        lines.add("§7§ostore.mmo.com");
+        lines.add("");
+        if (island == null) {
+            lines.add("§6§l┃ §e§lCurrencies §6§l┃");
+            lines.add("  §e⛃ §fUnits: §e" + CurrencyFormatter.formatUnits(profile.getUnits()));
+            lines.add("  §d◆ §fPremium: §d" + CurrencyFormatter.formatPremiumUnits(profile.getPremiumUnits()));
+            lines.add("  §b✦ §fEssence: §b" + CurrencyFormatter.formatEssence(profile.getEssence()));
+            lines.add("  §a❖ §fBits: §a" + CurrencyFormatter.formatBits(profile.getBits()));
+        } else {
+            lines.add("§a§l┃ §2§lIsland §a§l┃");
+            lines.add("  §f§l" + island.getIslandName());
+            lines.add("  §7Type: §f" + island.getIslandType().getDisplayName());
+            lines.add("  §a⬆ §fLevel: §2" + island.getIslandLevel());
+            lines.add("  §e⛃ §fValue: §6" + SidebarBoards.whole(island.getIslandValue()));
+            lines.add("  §d◈ §fTokens: §5" + island.getIslandTokens());
+        }
+        lines.add("");
+        lines.add("§6§l┃ §e§lPlayer Info §6§l┃");
+        lines.add("  §6★ §fLevel: §e" + profile.getProfileLevel());
+        lines.add("  §c❤ §fHealth: §c" + (int) Math.ceil(player.getHealth()) + " §7/ §c" + (int) Math.ceil(maxHealth(player)));
+        lines.add("  §9✧ §fMana: §9" + profile.getStats().getMana() + " §7/ §9" + profile.getStats().getTotalMana());
+
+        view.title(legacy(island == null ? "§6§lMMO Server" : "§b§lIsland"));
+        for (int i = 0; i < lines.size(); i++) view.row(i, legacy(lines.get(i)));
+        view.clearFrom(lines.size());
+    }
+
+    private static Component legacy(String text) {
+        return LegacyComponentSerializer.legacySection().deserialize(text);
     }
 }

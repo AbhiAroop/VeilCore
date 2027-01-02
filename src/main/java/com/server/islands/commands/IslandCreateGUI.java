@@ -5,11 +5,14 @@ import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.data.IslandType;
 import com.server.islands.managers.IslandManager;
 import com.server.profiles.PlayerProfile;
@@ -41,23 +44,27 @@ public class IslandCreateGUI {
             
             // Open GUI on main thread
             Bukkit.getScheduler().runTask(islandManager.getPlugin(), () -> {
-                Inventory gui = Bukkit.createInventory(null, 27, GUI_TITLE);
+                Inventory gui = GUIItems.create(GUIType.ISLAND_CREATE);
                 
                 // Get player's currency
                 PlayerProfile profile = ProfileManager.getInstance().getActivePlayerProfile(player.getUniqueId());
                 int playerUnits = (profile != null) ? profile.getUnits() : 0;
                 
-                // SKY Island (slot 11)
-                gui.setItem(11, createIslandItem(IslandType.SKY, playerUnits));
-                
-                // OCEAN Island (slot 13)
-                gui.setItem(13, createIslandItem(IslandType.OCEAN, playerUnits));
-                
-                // FOREST Island (slot 15)
-                gui.setItem(15, createIslandItem(IslandType.FOREST, playerUnits));
-                
-                // Info item (slot 22)
-                gui.setItem(22, createInfoItem(playerUnits));
+                // SKY Island - region: type_sky [0,1,2,9,10,11,18,19,20]
+                ItemStack skyItem = createIslandItem(IslandType.SKY, playerUnits);
+                for (int s : new int[]{0, 1, 2, 9, 10, 11, 18, 19, 20}) gui.setItem(s, skyItem);
+
+                // OCEAN Island - region: type_ocean [3,4,5,12,13,14,21,22,23]
+                ItemStack oceanItem = createIslandItem(IslandType.OCEAN, playerUnits);
+                for (int s : new int[]{3, 4, 5, 12, 13, 14, 21, 22, 23}) gui.setItem(s, oceanItem);
+
+                // FOREST Island - region: type_forest [6,7,8,15,16,17,24,25,26]
+                ItemStack forestItem = createIslandItem(IslandType.FOREST, playerUnits);
+                for (int s : new int[]{6, 7, 8, 15, 16, 17, 24, 25, 26}) gui.setItem(s, forestItem);
+
+                // Balance info - region: balance [28,29,30,31,32,33,34]
+                ItemStack balanceItem = createInfoItem(playerUnits);
+                for (int s : new int[]{28, 29, 30, 31, 32, 33, 34}) gui.setItem(s, balanceItem);
                 
                 // Fill empty slots with glass panes
                 fillEmptySlots(gui);
@@ -71,23 +78,10 @@ public class IslandCreateGUI {
      * Creates an island type item for the GUI
      */
     private static ItemStack createIslandItem(IslandType type, int playerUnits) {
-        Material material;
-        switch (type) {
-            case SKY:
-                material = Material.FEATHER;
-                break;
-            case OCEAN:
-                material = Material.PRISMARINE_CRYSTALS;
-                break;
-            case FOREST:
-                material = Material.OAK_SAPLING;
-                break;
-            default:
-                material = Material.GRASS_BLOCK;
-        }
-        
-        ItemStack item = new ItemStack(material);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         // Title
         meta.displayName(Component.text(type.getDisplayName(), getTypeColor(type), TextDecoration.BOLD));
@@ -119,8 +113,10 @@ public class IslandCreateGUI {
      * Creates the info item at the bottom
      */
     private static ItemStack createInfoItem(int playerUnits) {
-        ItemStack item = new ItemStack(Material.BOOK);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text("ℹ Your Currency", NamedTextColor.AQUA, TextDecoration.BOLD));
         
@@ -141,16 +137,7 @@ public class IslandCreateGUI {
      * Fills empty slots with gray glass panes
      */
     private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
-        ItemMeta meta = filler.getItemMeta();
-        meta.displayName(Component.empty());
-        filler.setItemMeta(meta);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        GUIItems.fillEmpty(gui);
     }
     
     /**

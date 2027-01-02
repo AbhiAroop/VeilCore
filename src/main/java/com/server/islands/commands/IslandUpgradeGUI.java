@@ -5,11 +5,14 @@ import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import com.server.gui.GUIItems;
+import com.server.gui.GUIHolder.GUIType;
 import com.server.islands.data.PlayerIsland;
 import com.server.islands.managers.IslandManager;
 import com.server.islands.managers.IslandUpgradeManager;
@@ -32,7 +35,7 @@ public class IslandUpgradeGUI {
      * Opens the island upgrade GUI for a player
      */
     public static void open(Player player, PlayerIsland island, IslandManager islandManager) {
-        Inventory gui = Bukkit.createInventory(null, 54, GUI_TITLE);
+        Inventory gui = GUIItems.create(GUIType.ISLAND_UPGRADES);
         
         IslandUpgradeManager upgradeManager = islandManager.getUpgradeManager();
         
@@ -44,26 +47,35 @@ public class IslandUpgradeGUI {
         // Add cyan borders first
         addBorders(gui);
         
-        // Size Upgrade (slot 11)
-        gui.setItem(11, createSizeUpgradeItem(island, playerUnits, islandTokens));
-        
-        // Player Limit Upgrade (slot 13)
-        gui.setItem(13, createPlayerLimitUpgradeItem(island, playerUnits, islandTokens));
-        
-        // Redstone Limit Upgrade (slot 15)
-        gui.setItem(15, createRedstoneLimitUpgradeItem(island, playerUnits, islandTokens));
-        
-        // Crop Growth Upgrade (slot 29)
-        gui.setItem(29, createCropGrowthUpgradeItem(island, playerUnits, islandTokens));
-        
-        // Weather Control (slot 31)
-        gui.setItem(31, createWeatherControlItem(island, playerUnits, islandTokens));
-        
-        // Currency Info (slot 4)
-        gui.setItem(4, createCurrencyInfoItem(playerUnits, islandTokens));
-        
-        // Back button (slot 49)
-        gui.setItem(49, createBackButton());
+        // Size Upgrade - region: size [0,1,2,9,10,11]
+        ItemStack sizeItem = createSizeUpgradeItem(island, playerUnits, islandTokens);
+        for (int s : new int[]{0, 1, 2, 9, 10, 11}) gui.setItem(s, sizeItem);
+
+        // Player Limit Upgrade - region: player_limit [3,4,5,12,13,14]
+        ItemStack playerLimitItem = createPlayerLimitUpgradeItem(island, playerUnits, islandTokens);
+        for (int s : new int[]{3, 4, 5, 12, 13, 14}) gui.setItem(s, playerLimitItem);
+
+        // Redstone Limit Upgrade - region: redstone [6,7,8,15,16,17]
+        ItemStack redstoneItem = createRedstoneLimitUpgradeItem(island, playerUnits, islandTokens);
+        for (int s : new int[]{6, 7, 8, 15, 16, 17}) gui.setItem(s, redstoneItem);
+
+        // Crop Growth Upgrade - region: crop_growth [18,19,20,27,28,29]
+        ItemStack cropItem = createCropGrowthUpgradeItem(island, playerUnits, islandTokens);
+        for (int s : new int[]{18, 19, 20, 27, 28, 29}) gui.setItem(s, cropItem);
+
+        // Weather Control - region: weather [24,25,26,33,34,35]
+        ItemStack weatherItem = createWeatherControlItem(island, playerUnits, islandTokens);
+        for (int s : new int[]{24, 25, 26, 33, 34, 35}) gui.setItem(s, weatherItem);
+
+        // Currency Info - region: balance_units [37,38,39] + balance_tokens [41,42,43]
+        ItemStack currencyItem = createCurrencyInfoItem(playerUnits, islandTokens);
+        for (int s : new int[]{37, 38, 39, 41, 42, 43}) gui.setItem(s, currencyItem);
+
+        // Back button - region: back [45]
+        gui.setItem(45, createBackButton());
+
+        // Help - region: help [53]
+        gui.setItem(53, createBackButton());
         
         // Fill empty slots
         fillEmptySlots(gui);
@@ -109,8 +121,9 @@ public class IslandUpgradeGUI {
     }
     
     private static ItemStack createSizeUpgradeItem(PlayerIsland island, int playerUnits, int islandTokens) {
-        ItemStack item = new ItemStack(Material.MAP);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         int currentLevel = island.getSizeLevel();
         int currentSize = island.getCurrentSize();
@@ -165,8 +178,9 @@ public class IslandUpgradeGUI {
     }
     
     private static ItemStack createPlayerLimitUpgradeItem(PlayerIsland island, int playerUnits, int islandTokens) {
-        ItemStack item = new ItemStack(Material.PLAYER_HEAD);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         int currentLevel = island.getPlayerLimitLevel();
         int currentLimit = island.getCurrentPlayerLimit();
@@ -217,8 +231,9 @@ public class IslandUpgradeGUI {
     }
     
     private static ItemStack createRedstoneLimitUpgradeItem(PlayerIsland island, int playerUnits, int islandTokens) {
-        ItemStack item = new ItemStack(Material.REDSTONE);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         int currentLevel = island.getRedstoneLimitLevel();
         int currentLimit = island.getCurrentRedstoneLimit();
@@ -274,8 +289,9 @@ public class IslandUpgradeGUI {
     }
     
     private static ItemStack createCropGrowthUpgradeItem(PlayerIsland island, int playerUnits, int islandTokens) {
-        ItemStack item = new ItemStack(Material.WHEAT);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         int currentLevel = island.getCropGrowthLevel();
         double currentMultiplier = island.getCropGrowthMultiplier();
@@ -326,8 +342,9 @@ public class IslandUpgradeGUI {
     }
     
     private static ItemStack createWeatherControlItem(PlayerIsland island, int playerUnits, int islandTokens) {
-        ItemStack item = new ItemStack(Material.SUNFLOWER);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         boolean hasWeatherControl = island.hasWeatherControl();
         
@@ -377,8 +394,9 @@ public class IslandUpgradeGUI {
     }
     
     private static ItemStack createCurrencyInfoItem(int playerUnits, int islandTokens) {
-        ItemStack item = new ItemStack(Material.NETHER_STAR);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         
         meta.displayName(Component.text("💰 Your Balance", NamedTextColor.GOLD, TextDecoration.BOLD));
         
@@ -403,51 +421,24 @@ public class IslandUpgradeGUI {
     }
     
     private static void fillEmptySlots(Inventory gui) {
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        ItemMeta meta = filler.getItemMeta();
-        meta.displayName(Component.empty());
-        filler.setItemMeta(meta);
-        
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, filler);
-            }
-        }
+        GUIItems.fillEmpty(gui);
     }
     
     /**
      * Adds cyan borders to the GUI
      */
     private static void addBorders(Inventory gui) {
-        ItemStack border = new ItemStack(Material.CYAN_STAINED_GLASS_PANE);
-        ItemMeta meta = border.getItemMeta();
-        meta.displayName(Component.empty());
-        border.setItemMeta(meta);
-        
-        // Top row
-        for (int i = 0; i < 9; i++) {
-            gui.setItem(i, border);
-        }
-        
-        // Bottom row
-        for (int i = 45; i < 54; i++) {
-            gui.setItem(i, border);
-        }
-        
-        // Left and right columns
-        for (int i = 1; i < 5; i++) {
-            gui.setItem(i * 9, border);
-            gui.setItem(i * 9 + 8, border);
-        }
+        GUIItems.applyBorder(gui, "cyan");
     }
     
     /**
      * Creates the back button
      */
     private static ItemStack createBackButton() {
-        ItemStack item = new ItemStack(Material.BARRIER);
+        ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        
+
+        meta.setItemModel(NamespacedKey.fromString("veilcore:blank"));
         meta.displayName(Component.text("❌ Back", NamedTextColor.RED, TextDecoration.BOLD)
             .decoration(TextDecoration.ITALIC, false));
         
@@ -467,35 +458,38 @@ public class IslandUpgradeGUI {
     public static void handleUpgradeClick(Player player, PlayerIsland island, int slot, IslandManager islandManager) {
         IslandUpgradeManager upgradeManager = islandManager.getUpgradeManager();
         
-        // Determine which upgrade to perform
-        switch (slot) {
-            case 11: // Size upgrade
-                upgradeManager.upgradeSizeLevel(player).thenAccept(result -> {
-                    handleUpgradeResult(player, island, result, islandManager);
-                });
-                break;
-            case 13: // Player limit upgrade
-                upgradeManager.upgradePlayerLimit(player).thenAccept(result -> {
-                    handleUpgradeResult(player, island, result, islandManager);
-                });
-                break;
-            case 15: // Redstone limit upgrade
-                upgradeManager.upgradeRedstoneLimit(player).thenAccept(result -> {
-                    handleUpgradeResult(player, island, result, islandManager);
-                });
-                break;
-            case 29: // Crop growth upgrade
-                upgradeManager.upgradeCropGrowth(player).thenAccept(result -> {
-                    handleUpgradeResult(player, island, result, islandManager);
-                });
-                break;
-            case 31: // Weather control
-                upgradeManager.enableWeatherControl(player).thenAccept(result -> {
-                    handleUpgradeResult(player, island, result, islandManager);
-                });
-                break;
-            default:
-                return; // Not an upgrade slot
+        // Determine which upgrade to perform based on region slots
+        // Size region: [0,1,2,9,10,11]
+        // Player limit region: [3,4,5,12,13,14]
+        // Redstone region: [6,7,8,15,16,17]
+        // Crop growth region: [18,19,20,27,28,29]
+        // Weather region: [24,25,26,33,34,35]
+        java.util.Set<Integer> sizeSlots = java.util.Set.of(0, 1, 2, 9, 10, 11);
+        java.util.Set<Integer> playerLimitSlots = java.util.Set.of(3, 4, 5, 12, 13, 14);
+        java.util.Set<Integer> redstoneSlots = java.util.Set.of(6, 7, 8, 15, 16, 17);
+        java.util.Set<Integer> cropSlots = java.util.Set.of(18, 19, 20, 27, 28, 29);
+        java.util.Set<Integer> weatherSlots = java.util.Set.of(24, 25, 26, 33, 34, 35);
+
+        if (sizeSlots.contains(slot)) {
+            upgradeManager.upgradeSizeLevel(player).thenAccept(result -> {
+                handleUpgradeResult(player, island, result, islandManager);
+            });
+        } else if (playerLimitSlots.contains(slot)) {
+            upgradeManager.upgradePlayerLimit(player).thenAccept(result -> {
+                handleUpgradeResult(player, island, result, islandManager);
+            });
+        } else if (redstoneSlots.contains(slot)) {
+            upgradeManager.upgradeRedstoneLimit(player).thenAccept(result -> {
+                handleUpgradeResult(player, island, result, islandManager);
+            });
+        } else if (cropSlots.contains(slot)) {
+            upgradeManager.upgradeCropGrowth(player).thenAccept(result -> {
+                handleUpgradeResult(player, island, result, islandManager);
+            });
+        } else if (weatherSlots.contains(slot)) {
+            upgradeManager.enableWeatherControl(player).thenAccept(result -> {
+                handleUpgradeResult(player, island, result, islandManager);
+            });
         }
     }
     

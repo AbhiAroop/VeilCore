@@ -1,40 +1,47 @@
 package com.server.resourcepack;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.DigestOutputStream;
 import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
-import org.bukkit.plugin.Plugin;
-
 import com.server.Main;
+import com.veilcoremodels.VeilCoreModelsPlugin;
 
 public class ResourcePackMerger {
 
     private final Main plugin;
+    private byte[] lastPackHash;
 
     public ResourcePackMerger(Main plugin) {
         this.plugin = plugin;
     }
 
-    public void mergeAndRepack() {
+    public void start() {
+        var models = VeilCoreModelsPlugin.getInstance();
+        mergeAndRepack(models);
+        // /vc reload replaces the entire directory and publishes a new hash, without a Bukkit event.
+        // Check only the in-memory hash. Never rescan or rezip an unchanged pack.
+        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            if (models.isEnabled() && !Arrays.equals(lastPackHash, models.getPackGenerator().getPackHash())) {
+                mergeAndRepack(models);
+            }
+        }, 40L, 40L);
+    }
+
+    private void mergeAndRepack(VeilCoreModelsPlugin veilCoreModels) {
+        lastPackHash = veilCoreModels.getPackGenerator().getPackHash();
         File cropAssets = new File(plugin.getDataFolder(), "crop-assets");
-        if (!cropAssets.exists() || !cropAssets.isDirectory()) {
-            return;
-        }
-
-        Plugin veilCoreModels = plugin.getServer().getPluginManager().getPlugin("VeilCoreModels");
-        if (veilCoreModels == null) return;
-
         File generatedPack = new File(veilCoreModels.getDataFolder(), "generated-pack");
         if (!generatedPack.exists()) {
             plugin.getLogger().warning("[ResourcePackMerger] VeilCoreModels generated-pack not found!");
@@ -42,23 +49,59 @@ public class ResourcePackMerger {
         }
 
         try {
-            copyRecursive(cropAssets.toPath(), generatedPack.toPath());
+            copySidebarAssets(generatedPack.toPath());
+            copyWeaponAssets(plugin.getResource("starter-weapons.zip"), generatedPack.toPath());
+            if (cropAssets.isDirectory()) copyRecursive(cropAssets.toPath(), generatedPack.toPath());
 
             File zipFile = new File(veilCoreModels.getDataFolder(), "veilcore-pack.zip");
             byte[] hash = zipAndHash(generatedPack, zipFile);
 
             updatePackHash(veilCoreModels, hash);
+            lastPackHash = veilCoreModels.getPackGenerator().getPackHash();
 
-            plugin.getLogger().info("[ResourcePackMerger] Merged crop assets into resource pack.");
+            plugin.getLogger().info("[ResourcePackMerger] Merged starter weapons, sidebar and crop assets into resource pack.");
         } catch (Exception e) {
             plugin.getLogger().severe("[ResourcePackMerger] Failed to merge: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
+    // Item models are baked in grip space. Mob bone models each use a different local origin.
+    static void copyWeaponAssets(InputStream source, Path target) throws IOException {
+        if (source == null) throw new IOException("starter-weapons.zip is missing from the plugin jar");
+        Path root = target.resolve("assets/starter_weapons").normalize();
+        int items = 0;
+        try (ZipInputStream zip = new ZipInputStream(source)) {
+            for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
+                if (entry.isDirectory()) continue;
+                Path file = target.resolve(entry.getName()).normalize();
+                if (!file.startsWith(root)) throw new IOException("Unexpected weapon asset: " + entry.getName());
+                Files.createDirectories(file.getParent());
+                Files.copy(zip, file, StandardCopyOption.REPLACE_EXISTING);
+                if (file.getParent().equals(root.resolve("items"))) items++;
+            }
+        }
+        if (items != 7) throw new IOException("Expected 7 starter weapon definitions, got " + items);
+    }
+
+    /** The sidebar font and textures ship inside the plugin jar. index.txt lists the files. */
+    private void copySidebarAssets(Path target) throws IOException {
+        try (InputStream index = plugin.getResource("sidebar-pack/index.txt")) {
+            if (index == null) throw new IOException("sidebar-pack/index.txt is missing from the plugin jar");
+            for (String name : new String(index.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+                Path destination = target.resolve(name);
+                Files.createDirectories(destination.getParent());
+                try (InputStream file = plugin.getResource("sidebar-pack/" + name)) {
+                    if (file == null) throw new IOException("sidebar-pack/" + name + " is missing from the plugin jar");
+                    Files.copy(file, destination, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
     private void copyRecursive(Path source, Path target) throws IOException {
-        Files.walk(source).forEach(sourcePath -> {
-            try {
+        try (var paths = Files.walk(source)) {
+            for (Path sourcePath : paths.toList()) {
                 Path destPath = target.resolve(source.relativize(sourcePath));
                 if (Files.isDirectory(sourcePath)) {
                     Files.createDirectories(destPath);
@@ -66,45 +109,36 @@ public class ResourcePackMerger {
                     Files.createDirectories(destPath.getParent());
                     Files.copy(sourcePath, destPath, StandardCopyOption.REPLACE_EXISTING);
                 }
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
             }
-        });
+        }
     }
 
     private byte[] zipAndHash(File sourceDir, File zipFile) throws Exception {
-        try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(zipFile))) {
-            Path sourcePath = sourceDir.toPath();
-            Files.walk(sourcePath)
-                 .filter(p -> !Files.isDirectory(p))
-                 .forEach(path -> {
-                     try {
-                         String entryName = sourcePath.relativize(path).toString().replace('\\', '/');
-                         zos.putNextEntry(new ZipEntry(entryName));
-                         Files.copy(path, zos);
-                         zos.closeEntry();
-                     } catch (IOException e) {
-                         throw new UncheckedIOException(e);
-                     }
-                 });
-        }
-
+        // Players may already be downloading when the models plugin regenerates the pack.
+        Path source = sourceDir.toPath();
+        Path temp = Files.createTempFile(zipFile.toPath().getParent(), "veilcore-pack-", ".tmp");
         MessageDigest digest = MessageDigest.getInstance("SHA-1");
-        try (InputStream is = new FileInputStream(zipFile)) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = is.read(buffer)) != -1) {
-                digest.update(buffer, 0, read);
+        try {
+            try (var paths = Files.walk(source);
+                 var zip = new ZipOutputStream(new DigestOutputStream(Files.newOutputStream(temp), digest))) {
+                for (Path file : paths.filter(Files::isRegularFile).sorted().toList()) {
+                    ZipEntry entry = new ZipEntry(source.relativize(file).toString().replace('\\', '/'));
+                    entry.setTime(0);
+                    zip.putNextEntry(entry);
+                    Files.copy(file, zip);
+                    zip.closeEntry();
+                }
             }
+            Files.move(temp, zipFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            return digest.digest();
+        } finally {
+            Files.deleteIfExists(temp);
         }
-        return digest.digest();
     }
 
-    private void updatePackHash(Plugin veilCoreModels, byte[] newHash) {
+    private void updatePackHash(VeilCoreModelsPlugin veilCoreModels, byte[] newHash) {
         try {
-            Object packGenerator = veilCoreModels.getClass()
-                    .getMethod("getPackGenerator")
-                    .invoke(veilCoreModels);
+            var packGenerator = veilCoreModels.getPackGenerator();
 
             Field hashField = packGenerator.getClass().getDeclaredField("packHash");
             hashField.setAccessible(true);
